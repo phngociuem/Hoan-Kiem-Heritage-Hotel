@@ -55,20 +55,22 @@ HoanKiemHeritageHotel/
 2. Mở file `database/01_part1_master_rooms.sql` -> bấm **Execute (F5)**.
 3. Kiểm tra tab Messages báo thành công: tạo DB `HoanKiemHeritageHotel`, 3 bảng (`Users`, `RoomTypes`, `Rooms`), `dbo.fn_CalculateNights`, `dbo.vw_RoomOverview` và dữ liệu mẫu (5 tài khoản, 5 hạng phòng, 20 phòng `101–405`).
 
-### Bước 2: Bật SQL Server Authentication & TCP/IP port 1433 (để Node.js kết nối)
-1. Trong SSMS: chuột phải tên Server -> **Properties** -> **Security** -> chọn **SQL Server and Windows Authentication mode**.
-2. Vào **Security -> Logins -> sa** (hoặc tạo login mới có quyền `db_owner` trên `HoanKiemHeritageHotel`): đặt mật khẩu và chuyển **Status -> Login: Enabled**.
-3. Mở **SQL Server 2019 Configuration Manager** -> **SQL Server Network Configuration** -> **Protocols for SQLEXPRESS** -> bật **TCP/IP (Enabled)** -> tab **IP Addresses** -> mục **IPAll**, đặt **TCP Port = 1433**.
-4. Khởi động lại service **SQL Server (SQLEXPRESS)**.
+### Bước 2: Bật SQL Server Authentication (`sa` = `Hotel@2026`) & TCP/IP port `1433`
+1. Trong SSMS: chuột phải tên Server (`.\SQLEXPRESS` hoặc `localhost`) -> **Properties** -> **Security** -> chọn **SQL Server and Windows Authentication mode** -> **OK**.
+2. Vào **Security -> Logins -> chuột phải `sa` -> Properties**:
+   - Tab **General**: đặt mật khẩu quy ước chung của nhóm là **`Hotel@2026`**, bỏ tích *Enforce password expiration*.
+   - Tab **Status**: mục *Login* chọn **Enabled** -> **OK**.
+3. Nhấn `Windows + R` gõ `SQLServerManager15.msc` (hoặc mở **SQL Server 2019 Configuration Manager**) -> **SQL Server Network Configuration** -> **Protocols for SQLEXPRESS** (hoặc `MSSQLSERVER`) -> bật **TCP/IP (Enabled)** -> tab **IP Addresses** -> mục **IPAll**, xóa trống **TCP Dynamic Ports** và đặt **TCP Port = `1433`**.
+4. Vào **SQL Server Services** -> chuột phải **SQL Server (SQLEXPRESS)** -> **Restart**.
 
-### Bước 3: Cấu hình `.env` và chạy Web Server
+### Bước 3: Tạo `.env` và chạy Web Server
 ```powershell
 copy .env.example .env
-# Mở .env điền DB_PASSWORD thật của SQL Server
-npm install
-npm start
+# File .env.example da dien san DB_USER=sa va DB_PASSWORD=Hotel@2026 (ai dat mat khau khac thi sua lai dong DB_PASSWORD)
+npm.cmd install
+node src/app.js
 ```
-*(Lưu ý trên Windows PowerShell: nếu lệnh `npm` bị chặn Execution Policy, hãy chạy `npm.cmd install` và `npm.cmd start` hoặc `node src/app.js`.)*
+*(Nếu chạy bằng `npm` báo lỗi Execution Policy trên PowerShell, dùng `npm.cmd install` / `npm.cmd start` hoặc `node src/app.js`.)*
 
 Mở trình duyệt tại `http://localhost:3000`.
 

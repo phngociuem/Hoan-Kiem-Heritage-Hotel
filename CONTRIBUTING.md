@@ -23,7 +23,7 @@ Mỗi người **chỉ tạo và sửa các file trong đúng hàng của mình*
 
 ## 2. Quy ước file `.env` cá nhân (KHÔNG đẩy lên GitHub)
 
-Mỗi máy tự copy file `.env.example` thành `.env` (file `.env` đã nằm trong `.gitignore`):
+Quy ước chung khi cài SQL Server 2019 local của cả 4 máy là tài khoản `sa` với mật khẩu **`Hotel@2026`** (cổng TCP/IP `1433`). Mỗi người copy `.env.example` thành `.env` (file `.env` đã nằm trong `.gitignore`); nếu máy cá nhân đặt mật khẩu khác thì sửa lại dòng `DB_PASSWORD` trong file `.env` của riêng máy mình:
 
 ```env
 PORT=3000
@@ -33,7 +33,7 @@ DB_PORT=1433
 DB_INSTANCE=
 DB_DATABASE=HoanKiemHeritageHotel
 DB_USER=sa
-DB_PASSWORD=mat_khau_sql_cua_ban
+DB_PASSWORD=Hotel@2026
 ```
 
 ---
