@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tổng quan — Khách sạn Hoàn Kiếm Heritage</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+
+    <main class="main-area">
+      <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <h1 class="h5 fw-bold mb-0">Tổng quan Quầy Lễ tân</h1>
+          <div class="small text-muted">Số liệu phòng trực tiếp từ SQL Server 2019</div>
+        </div>
+        <a href="/rooms.html" class="btn btn-primary btn-sm">Quản lý Phòng &amp; Hạng phòng</a>
+      </header>
+
+      <div class="content-body">
+        <div id="dashboardError" class="alert alert-danger d-none"></div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-xl-3">
+            <div class="stat-card">
+              <div class="stat-label">Tổng số phòng</div>
+              <div class="stat-value text-dark" id="statTotal">--</div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="stat-card">
+              <div class="stat-label">Phòng sẵn sàng (Available)</div>
+              <div class="stat-value text-success" id="statAvailable">--</div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="stat-card">
+              <div class="stat-label">Đang có khách (Occupied)</div>
+              <div class="stat-value text-primary" id="statOccupied">--</div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="stat-card">
+              <div class="stat-label">Đang dọn / Bảo trì</div>
+              <div class="stat-value text-warning-emphasis" id="statOther">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-lg-8">
+            <div class="card-panel p-3">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">Phân bố phòng theo Hạng phòng</h2>
+                <span class="small text-muted">Nguồn: <code>dbo.RoomTypes</code> + <code>dbo.Rooms</code></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Hạng phòng</th>
+                      <th class="text-end">Giá cơ bản / đêm</th>
+                      <th class="text-center">Tổng phòng</th>
+                      <th class="text-center">Sẵn sàng</th>
+                      <th class="text-center">Đang ở</th>
+                    </tr>
+                  </thead>
+                  <tbody id="roomTypeSummaryBody">
+                    <tr><td colspan="5" class="text-center text-muted py-4">Đang tải dữ liệu...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4">
+            <div class="card-panel p-3 h-100">
+              <h2 class="h6 fw-bold mb-3">Trạng thái tích hợp các Phân hệ</h2>
+              <ul id="moduleStatusList" class="list-group list-group-flush small">
+                <li class="list-group-item px-0 text-muted">Đang kiểm tra CSDL...</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      try {
+        await initLayout('dashboard');
+        const data = await apiFetch('/api/dashboard/summary');
+        const rooms = data.roomsSummary || {};
+
+        document.getElementById('statTotal').textContent = rooms.TotalRooms ?? 0;
+        document.getElementById('statAvailable').textContent = rooms.AvailableCount ?? 0;
+        document.getElementById('statOccupied').textContent = rooms.OccupiedCount ?? 0;
+        document.getElementById('statOther').textContent =
+          (Number(rooms.CleaningCount) || 0) + (Number(rooms.MaintenanceCount) || 0);
+
+        const tbody = document.getElementById('roomTypeSummaryBody');
+        const rows = data.roomTypesBreakdown || [];
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Chưa có hạng phòng nào.</td></tr>';
+        } else {
+          tbody.innerHTML = rows
+            .map(
+              (rt) => `
+              <tr>
+                <td class="fw-medium">${escapeHtml(rt.TypeName)}</td>
+                <td class="text-end">${escapeHtml(formatVND(rt.BasePrice))}</td>
+                <td class="text-center fw-semibold">${escapeHtml(rt.TotalRooms)}</td>
+                <td class="text-center text-success fw-semibold">${escapeHtml(rt.AvailableRooms)}</td>
+                <td class="text-center text-primary fw-semibold">${escapeHtml(rt.OccupiedRooms)}</td>
+              </tr>
+            `
+            )
+            .join('');
+        }
+
+        const modules = data.modulesReady || {};
+        const bookingText = data.bookingsSummary
+          ? `Sẵn sàng (${escapeHtml(data.bookingsSummary.CheckedInCount)} đang ở, ${escapeHtml(data.bookingsSummary.ConfirmedCount)} đã đặt)`
+          : 'Chưa chạy script Phần 3 (Tiến Anh)';
+
+        document.getElementById('moduleStatusList').innerHTML = `
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <span>Phần 1: Phòng &amp; Tài khoản (Minh)</span>
+            <span class="badge bg-success-subtle text-success">Đã hoạt động</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <span>Phần 2: Khách hàng &amp; Dịch vụ (Đăng)</span>
+            <span class="badge ${modules.customers && modules.services ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">
+              ${modules.customers && modules.services ? 'Bảng đã sẵn sàng' : 'Chờ script Phần 2'}
+            </span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <span>Phần 3: Đặt phòng (Tiến Anh)</span>
+            <span class="badge ${modules.bookings ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">
+              ${bookingText}
+            </span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <span>Phần 4: Báo cáo &amp; Hóa đơn (Bách)</span>
+            <span class="badge ${modules.reports ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">
+              ${modules.reports ? 'View đã sẵn sàng' : 'Chờ 02_views_reports.sql'}
+            </span>
+          </li>
+        `;
+      } catch (err) {
+        const errBox = document.getElementById('dashboardError');
+        errBox.textContent = err.message || 'Không thể tải Dashboard.';
+        errBox.classList.remove('d-none');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Phòng — Khách sạn Hoàn Kiếm Heritage</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+
+    <main class="main-area">
+      <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <h1 class="h5 fw-bold mb-0">Quản lý Phòng &amp; Hạng phòng</h1>
+          <div class="small text-muted">Tìm kiếm đa tiêu chí, sắp xếp, phân trang &amp; cập nhật trạng thái phòng</div>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" id="btnOpenRoomTypesModal" class="btn btn-outline-secondary btn-sm admin-only">
+            Quản lý Hạng phòng
+          </button>
+          <button type="button" id="btnAddRoom" class="btn btn-primary btn-sm admin-only">
+            + Thêm phòng mới
+          </button>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <!-- Bo loc da tieu chi -->
+        <div class="card-panel p-3 mb-4">
+          <form id="filterForm" class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label for="filterKeyword" class="form-label small fw-medium mb-1">Từ khóa (Số phòng / Hạng / Ghi chú)</label>
+              <input type="text" id="filterKeyword" class="form-control form-control-sm" placeholder="Ví dụ: 302 hoặc View Hồ">
+            </div>
+            <div class="col-md-2">
+              <label for="filterRoomType" class="form-label small fw-medium mb-1">Hạng phòng</label>
+              <select id="filterRoomType" class="form-select form-select-sm">
+                <option value="">Tất cả hạng</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label for="filterStatus" class="form-label small fw-medium mb-1">Trạng thái</label>
+              <select id="filterStatus" class="form-select form-select-sm">
+                <option value="">Tất cả</option>
+                <option value="Available">Available (Sẵn sàng)</option>
+                <option value="Occupied">Occupied (Đang ở)</option>
+                <option value="Cleaning">Cleaning (Đang dọn)</option>
+                <option value="Maintenance">Maintenance (Bảo trì)</option>
+              </select>
+            </div>
+            <div class="col-md-1">
+              <label for="filterFloor" class="form-label small fw-medium mb-1">Tầng</label>
+              <select id="filterFloor" class="form-select form-select-sm">
+                <option value="">Tất cả</option>
+                <option value="1">Tầng 1</option>
+                <option value="2">Tầng 2</option>
+                <option value="3">Tầng 3</option>
+                <option value="4">Tầng 4</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label for="filterSort" class="form-label small fw-medium mb-1">Sắp xếp</label>
+              <select id="filterSort" class="form-select form-select-sm">
+                <option value="roomNumber_asc">Số phòng (A → Z)</option>
+                <option value="roomNumber_desc">Số phòng (Z → A)</option>
+                <option value="price_asc">Giá tăng dần</option>
+                <option value="price_desc">Giá giảm dần</option>
+                <option value="floor_asc">Tầng tăng dần</option>
+                <option value="floor_desc">Tầng giảm dần</option>
+                <option value="status_asc">Theo trạng thái</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc</button>
+              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm">Đặt lại</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Bang danh sach phong -->
+        <div class="card-panel p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="small text-muted" id="roomsCountInfo">Đang tải...</div>
+            <div class="d-flex align-items-center gap-2">
+              <label for="pageSizeSelect" class="small text-muted mb-0">Hiển thị:</label>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;">
+                <option value="5">5 / trang</option>
+                <option value="10" selected>10 / trang</option>
+                <option value="20">20 / trang</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Số phòng</th>
+                  <th>Tầng</th>
+                  <th>Hạng phòng</th>
+                  <th class="text-end">Giá / đêm</th>
+                  <th class="text-center">Tối đa</th>
+                  <th>Trạng thái</th>
+                  <th>Ghi chú</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="roomsTableBody">
+                <tr><td colspan="8" class="text-center text-muted py-4">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <nav class="mt-3 d-flex justify-content-end" aria-label="Phân trang phòng">
+            <ul id="paginationList" class="pagination pagination-sm mb-0"></ul>
+          </nav>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Them / Sua Phong (Admin) -->
+  <div class="modal fade" id="roomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="roomForm" class="modal-content" novalidate>
+        <div class="modal-header">
+          <h5 class="modal-title" id="roomModalTitle">Thêm phòng mới</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="roomIdInput">
+          <div id="roomFormError" class="alert alert-danger py-2 small d-none"></div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="roomNumberInput" class="form-label small fw-medium">Số phòng *</label>
+              <input type="text" id="roomNumberInput" class="form-control" maxlength="10" required placeholder="Ví dụ: 501">
+            </div>
+            <div class="col-md-6">
+              <label for="roomFloorInput" class="form-label small fw-medium">Tầng *</label>
+              <input type="number" id="roomFloorInput" class="form-control" min="1" max="50" required value="1">
+            </div>
+            <div class="col-md-6">
+              <label for="roomTypeInput" class="form-label small fw-medium">Hạng phòng *</label>
+              <select id="roomTypeInput" class="form-select" required></select>
+            </div>
+            <div class="col-md-6">
+              <label for="roomStatusInput" class="form-label small fw-medium">Trạng thái *</label>
+              <select id="roomStatusInput" class="form-select" required>
+                <option value="Available">Available (Sẵn sàng)</option>
+                <option value="Occupied">Occupied (Đang có khách)</option>
+                <option value="Cleaning">Cleaning (Đang dọn phòng)</option>
+                <option value="Maintenance">Maintenance (Bảo trì)</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label for="roomNoteInput" class="form-label small fw-medium">Ghi chú</label>
+              <textarea id="roomNoteInput" class="form-control" rows="2" maxlength="255" placeholder="Tối đa 255 ký tự"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" id="btnSaveRoom" class="btn btn-primary">Lưu phòng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cap nhat nhanh trang thai phong (Staff & Admin) -->
+  <div class="modal fade" id="statusModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <form id="statusForm" class="modal-content" novalidate>
+        <div class="modal-header">
+          <h5 class="modal-title">Trạng thái phòng <span id="statusRoomLabel"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="statusRoomIdInput">
+          <div class="mb-3">
+            <label for="quickStatusSelect" class="form-label small fw-medium">Trạng thái mới</label>
+            <select id="quickStatusSelect" class="form-select" required>
+              <option value="Available">Available (Sẵn sàng)</option>
+              <option value="Occupied">Occupied (Đang có khách)</option>
+              <option value="Cleaning">Cleaning (Đang dọn phòng)</option>
+              <option value="Maintenance">Maintenance (Bảo trì)</option>
+            </select>
+          </div>
+          <div>
+            <label for="quickNoteInput" class="form-label small fw-medium">Ghi chú lễ tân</label>
+            <input type="text" id="quickNoteInput" class="form-control" maxlength="255">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Đóng</button>
+          <button type="submit" class="btn btn-primary btn-sm">Cập nhật</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Quan ly Hang phong (Admin) -->
+  <div class="modal fade" id="roomTypesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Danh mục Hạng phòng (RoomTypes)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="roomTypeForm" class="border rounded p-3 bg-light mb-3" novalidate>
+            <input type="hidden" id="rtIdInput">
+            <div id="rtFormError" class="alert alert-danger py-2 small d-none"></div>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label for="rtNameInput" class="form-label small fw-medium mb-1">Tên hạng phòng *</label>
+                <input type="text" id="rtNameInput" class="form-control form-control-sm" maxlength="60" required>
+              </div>
+              <div class="col-md-3">
+                <label for="rtPriceInput" class="form-label small fw-medium mb-1">Giá / đêm (VNĐ) *</label>
+                <input type="number" id="rtPriceInput" class="form-control form-control-sm" min="1000" step="1000" required>
+              </div>
+              <div class="col-md-2">
+                <label for="rtGuestsInput" class="form-label small fw-medium mb-1">Tối đa khách *</label>
+                <input type="number" id="rtGuestsInput" class="form-control form-control-sm" min="1" max="20" required value="2">
+              </div>
+              <div class="col-md-3 d-flex align-items-end gap-1">
+                <button type="submit" id="btnSaveRoomType" class="btn btn-primary btn-sm flex-grow-1">Thêm hạng</button>
+                <button type="button" id="btnResetRoomType" class="btn btn-outline-secondary btn-sm d-none">Hủy sửa</button>
+              </div>
+              <div class="col-12">
+                <input type="text" id="rtDescInput" class="form-control form-control-sm" maxlength="255" placeholder="Mô tả ngắn gọn về hạng phòng (tùy chọn)">
+              </div>
+            </div>
+          </form>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Tên hạng phòng</th>
+                  <th class="text-end">Giá cơ bản</th>
+                  <th class="text-center">Khách</th>
+                  <th class="text-center">Số phòng</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="roomTypesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const state = {
+      user: null,
+      roomTypes: [],
+      rooms: [],
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    };
+
+    let roomModal;
+    let statusModal;
+    let roomTypesModal;
+
+    function populateRoomTypeDropdowns() {
+      const filterSelect = document.getElementById('filterRoomType');
+      const modalSelect = document.getElementById('roomTypeInput');
+      const currentFilter = filterSelect.value;
+
+      const optionsHtml = state.roomTypes
+        .map((rt) => `<option value="${escapeHtml(rt.RoomTypeID)}">${escapeHtml(rt.TypeName)} (${escapeHtml(formatVND(rt.BasePrice))})</option>`)
+        .join('');
+
+      filterSelect.innerHTML = `<option value="">Tất cả hạng</option>${optionsHtml}`;
+      filterSelect.value = currentFilter;
+      modalSelect.innerHTML = optionsHtml;
+    }
+
+    function renderRoomTypesTable() {
+      const tbody = document.getElementById('roomTypesTableBody');
+      if (state.roomTypes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Chưa có hạng phòng nào.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = state.roomTypes
+        .map(
+          (rt) => `
+          <tr>
+            <td>
+              <div class="fw-medium">${escapeHtml(rt.TypeName)}</div>
+              <div class="small text-muted">${escapeHtml(rt.Description || '')}</div>
+            </td>
+            <td class="text-end">${escapeHtml(formatVND(rt.BasePrice))}</td>
+            <td class="text-center">${escapeHtml(rt.MaxGuests)}</td>
+            <td class="text-center">${escapeHtml(rt.RoomCount)}</td>
+            <td class="text-end">
+              <button type="button" class="btn btn-outline-primary btn-sm btn-edit-rt" data-id="${escapeHtml(rt.RoomTypeID)}">Sửa</button>
+              <button type="button" class="btn btn-outline-danger btn-sm btn-del-rt" data-id="${escapeHtml(rt.RoomTypeID)}">Xóa</button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    async function loadRoomTypes() {
+      const data = await apiFetch('/api/room-types');
+      state.roomTypes = data.items || [];
+      populateRoomTypeDropdowns();
+      renderRoomTypesTable();
+    }
+
+    function renderPagination() {
+      const ul = document.getElementById('paginationList');
+      const items = [];
+      items.push(`
+        <li class="page-item ${state.page <= 1 ? 'disabled' : ''}">
+          <button type="button" class="page-link" data-page="${state.page - 1}">Trước</button>
+        </li>
+      `);
+
+      for (let p = 1; p <= state.totalPages; p += 1) {
+        items.push(`
+          <li class="page-item ${p === state.page ? 'active' : ''}">
+            <button type="button" class="page-link" data-page="${p}">${p}</button>
+          </li>
+        `);
+      }
+
+      items.push(`
+        <li class="page-item ${state.page >= state.totalPages ? 'disabled' : ''}">
+          <button type="button" class="page-link" data-page="${state.page + 1}">Sau</button>
+        </li>
+      `);
+
+      ul.innerHTML = items.join('');
+    }
+
+    function renderRoomsTable(total) {
+      const tbody = document.getElementById('roomsTableBody');
+      document.getElementById('roomsCountInfo').textContent =
+        `Tìm thấy ${total} phòng (Trang ${state.page}/${state.totalPages})`;
+
+      if (state.rooms.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Không có phòng nào khớp điều kiện lọc.</td></tr>';
+        return;
+      }
+
+      const isAdmin = state.user && state.user.role === 'Admin';
+      tbody.innerHTML = state.rooms
+        .map((r) => {
+          const badge = getRoomStatusMeta(r.Status);
+          const adminButtons = isAdmin
+            ? `
+              <button type="button" class="btn btn-outline-primary btn-sm btn-edit-room" data-id="${escapeHtml(r.RoomID)}">Sửa</button>
+              <button type="button" class="btn btn-outline-danger btn-sm btn-del-room" data-id="${escapeHtml(r.RoomID)}">Xóa</button>
+            `
+            : '';
+
+          return `
+            <tr>
+              <td class="fw-bold">${escapeHtml(r.RoomNumber)}</td>
+              <td>Tầng ${escapeHtml(r.Floor)}</td>
+              <td>${escapeHtml(r.TypeName)}</td>
+              <td class="text-end">${escapeHtml(formatVND(r.BasePrice))}</td>
+              <td class="text-center">${escapeHtml(r.MaxGuests)} khách</td>
+              <td><span class="status-badge ${escapeHtml(badge.badgeClass)}">${escapeHtml(badge.label)}</span></td>
+              <td class="small text-muted">${escapeHtml(r.Note || '—')}</td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-outline-secondary btn-sm btn-status-room" data-id="${escapeHtml(r.RoomID)}">Trạng thái</button>
+                ${adminButtons}
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadRooms() {
+      const params = new URLSearchParams();
+      const q = document.getElementById('filterKeyword').value.trim();
+      const roomTypeId = document.getElementById('filterRoomType').value;
+      const status = document.getElementById('filterStatus').value;
+      const floor = document.getElementById('filterFloor').value;
+      const sort = document.getElementById('filterSort').value;
+
+      if (q) params.set('q', q);
+      if (roomTypeId) params.set('roomTypeId', roomTypeId);
+      if (status) params.set('status', status);
+      if (floor) params.set('floor', floor);
+      params.set('sort', sort);
+      params.set('page', String(state.page));
+      params.set('pageSize', String(state.pageSize));
+
+      const data = await apiFetch(`/api/rooms?${params.toString()}`);
+      state.rooms = data.items || [];
+      state.page = data.page || 1;
+      state.totalPages = data.totalPages || 1;
+
+      renderRoomsTable(data.total || 0);
+      renderPagination();
+    }
+
+    function resetRoomTypeForm() {
+      document.getElementById('rtIdInput').value = '';
+      document.getElementById('rtNameInput').value = '';
+      document.getElementById('rtPriceInput').value = '';
+      document.getElementById('rtGuestsInput').value = '2';
+      document.getElementById('rtDescInput').value = '';
+      document.getElementById('btnSaveRoomType').textContent = 'Thêm hạng';
+      document.getElementById('btnResetRoomType').classList.add('d-none');
+      document.getElementById('rtFormError').classList.add('d-none');
+    }
+
+    function openRoomModal(room = null) {
+      document.getElementById('roomFormError').classList.add('d-none');
+      if (room) {
+        document.getElementById('roomModalTitle').textContent = `Cập nhật phòng ${room.RoomNumber}`;
+        document.getElementById('roomIdInput').value = room.RoomID;
+        document.getElementById('roomNumberInput').value = room.RoomNumber;
+        document.getElementById('roomFloorInput').value = room.Floor;
+        document.getElementById('roomTypeInput').value = room.RoomTypeID;
+        document.getElementById('roomStatusInput').value = room.Status;
+        document.getElementById('roomNoteInput').value = room.Note || '';
+      } else {
+        document.getElementById('roomModalTitle').textContent = 'Thêm phòng mới';
+        document.getElementById('roomIdInput').value = '';
+        document.getElementById('roomNumberInput').value = '';
+        document.getElementById('roomFloorInput').value = 1;
+        if (state.roomTypes[0]) {
+          document.getElementById('roomTypeInput').value = state.roomTypes[0].RoomTypeID;
+        }
+        document.getElementById('roomStatusInput').value = 'Available';
+        document.getElementById('roomNoteInput').value = '';
+      }
+      roomModal.show();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      roomModal = new bootstrap.Modal(document.getElementById('roomModal'));
+      statusModal = new bootstrap.Modal(document.getElementById('statusModal'));
+      roomTypesModal = new bootstrap.Modal(document.getElementById('roomTypesModal'));
+
+      try {
+        state.user = await initLayout('rooms');
+        await loadRoomTypes();
+        await loadRooms();
+      } catch (err) {
+        showToast(err.message || 'Không thể tải dữ liệu phòng.', 'danger');
+      }
+
+      document.getElementById('filterForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        state.page = 1;
+        await loadRooms();
+      });
+
+      document.getElementById('btnResetFilters').addEventListener('click', async () => {
+        document.getElementById('filterKeyword').value = '';
+        document.getElementById('filterRoomType').value = '';
+        document.getElementById('filterStatus').value = '';
+        document.getElementById('filterFloor').value = '';
+        document.getElementById('filterSort').value = 'roomNumber_asc';
+        state.page = 1;
+        await loadRooms();
+      });
+
+      document.getElementById('pageSizeSelect').addEventListener('change', async (e) => {
+        state.pageSize = Number(e.target.value) || 10;
+        state.page = 1;
+        await loadRooms();
+      });
+
+      document.getElementById('paginationList').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-page]');
+        if (!btn) return;
+        const targetPage = Number(btn.dataset.page);
+        if (targetPage >= 1 && targetPage <= state.totalPages && targetPage !== state.page) {
+          state.page = targetPage;
+          await loadRooms();
+        }
+      });
+
+      document.getElementById('btnAddRoom').addEventListener('click', () => openRoomModal(null));
+      document.getElementById('btnOpenRoomTypesModal').addEventListener('click', () => {
+        resetRoomTypeForm();
+        roomTypesModal.show();
+      });
+
+      document.getElementById('roomsTableBody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-id]');
+        if (!btn) return;
+        const roomId = Number(btn.dataset.id);
+        const room = state.rooms.find((r) => r.RoomID === roomId);
+        if (!room) return;
+
+        if (btn.classList.contains('btn-edit-room')) {
+          openRoomModal(room);
+        } else if (btn.classList.contains('btn-status-room')) {
+          document.getElementById('statusRoomIdInput').value = room.RoomID;
+          document.getElementById('statusRoomLabel').textContent = room.RoomNumber;
+          document.getElementById('quickStatusSelect').value = room.Status;
+          document.getElementById('quickNoteInput').value = room.Note || '';
+          statusModal.show();
+        } else if (btn.classList.contains('btn-del-room')) {
+          if (!window.confirm(`Bạn chắc chắn muốn xóa phòng ${room.RoomNumber}?`)) return;
+          try {
+            await apiFetch(`/api/rooms/${room.RoomID}`, { method: 'DELETE' });
+            showToast(`Đã xóa phòng ${room.RoomNumber}.`);
+            await loadRoomTypes();
+            await loadRooms();
+          } catch (err) {
+            showToast(err.message, 'danger');
+          }
+        }
+      });
+
+      document.getElementById('roomForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('roomFormError');
+        errBox.classList.add('d-none');
+
+        const roomId = document.getElementById('roomIdInput').value;
+        const payload = {
+          roomNumber: document.getElementById('roomNumberInput').value.trim(),
+          floor: Number(document.getElementById('roomFloorInput').value),
+          roomTypeId: Number(document.getElementById('roomTypeInput').value),
+          status: document.getElementById('roomStatusInput').value,
+          note: document.getElementById('roomNoteInput').value.trim(),
+        };
+
+        if (!payload.roomNumber || payload.roomNumber.length > 10) {
+          errBox.textContent = 'Số phòng phải từ 1 đến 10 ký tự.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!Number.isInteger(payload.floor) || payload.floor < 1 || payload.floor > 50) {
+          errBox.textContent = 'Tầng phải là số nguyên từ 1 đến 50.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+
+        try {
+          if (roomId) {
+            await apiFetch(`/api/rooms/${roomId}`, { method: 'PUT', body: JSON.stringify(payload) });
+            showToast(`Đã cập nhật phòng ${payload.roomNumber}.`);
+          } else {
+            await apiFetch('/api/rooms', { method: 'POST', body: JSON.stringify(payload) });
+            showToast(`Đã thêm phòng ${payload.roomNumber}.`);
+          }
+          roomModal.hide();
+          await loadRoomTypes();
+          await loadRooms();
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('d-none');
+        }
+      });
+
+      document.getElementById('statusForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const roomId = document.getElementById('statusRoomIdInput').value;
+        const payload = {
+          status: document.getElementById('quickStatusSelect').value,
+          note: document.getElementById('quickNoteInput').value.trim(),
+        };
+        try {
+          await apiFetch(`/api/rooms/${roomId}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          });
+          statusModal.hide();
+          showToast('Đã cập nhật trạng thái phòng.');
+          await loadRooms();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+
+      document.getElementById('btnResetRoomType').addEventListener('click', resetRoomTypeForm);
+
+      document.getElementById('roomTypesTableBody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-id]');
+        if (!btn) return;
+        const rtId = Number(btn.dataset.id);
+        const rt = state.roomTypes.find((item) => item.RoomTypeID === rtId);
+        if (!rt) return;
+
+        if (btn.classList.contains('btn-edit-rt')) {
+          document.getElementById('rtIdInput').value = rt.RoomTypeID;
+          document.getElementById('rtNameInput').value = rt.TypeName;
+          document.getElementById('rtPriceInput').value = rt.BasePrice;
+          document.getElementById('rtGuestsInput').value = rt.MaxGuests;
+          document.getElementById('rtDescInput').value = rt.Description || '';
+          document.getElementById('btnSaveRoomType').textContent = 'Lưu sửa';
+          document.getElementById('btnResetRoomType').classList.remove('d-none');
+        } else if (btn.classList.contains('btn-del-rt')) {
+          if (!window.confirm(`Xóa hạng phòng "${rt.TypeName}"?`)) return;
+          try {
+            await apiFetch(`/api/room-types/${rt.RoomTypeID}`, { method: 'DELETE' });
+            showToast(`Đã xóa hạng phòng "${rt.TypeName}".`);
+            await loadRoomTypes();
+            await loadRooms();
+          } catch (err) {
+            showToast(err.message, 'danger');
+          }
+        }
+      });
+
+      document.getElementById('roomTypeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('rtFormError');
+        errBox.classList.add('d-none');
+
+        const rtId = document.getElementById('rtIdInput').value;
+        const payload = {
+          typeName: document.getElementById('rtNameInput').value.trim(),
+          basePrice: Number(document.getElementById('rtPriceInput').value),
+          maxGuests: Number(document.getElementById('rtGuestsInput').value),
+          description: document.getElementById('rtDescInput').value.trim(),
+        };
+
+        if (!payload.typeName || payload.typeName.length > 60) {
+          errBox.textContent = 'Tên hạng phòng phải từ 1 đến 60 ký tự.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!Number.isFinite(payload.basePrice) || payload.basePrice <= 0) {
+          errBox.textContent = 'Giá cơ bản phải lớn hơn 0.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!Number.isInteger(payload.maxGuests) || payload.maxGuests < 1 || payload.maxGuests > 20) {
+          errBox.textContent = 'Số khách tối đa từ 1 đến 20.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+
+        try {
+          if (rtId) {
+            await apiFetch(`/api/room-types/${rtId}`, { method: 'PUT', body: JSON.stringify(payload) });
+            showToast('Đã cập nhật hạng phòng.');
+          } else {
+            await apiFetch('/api/room-types', { method: 'POST', body: JSON.stringify(payload) });
+            showToast('Đã thêm hạng phòng mới.');
+          }
+          resetRoomTypeForm();
+          await loadRoomTypes();
+          await loadRooms();
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('d-none');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

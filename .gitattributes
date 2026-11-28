@@ -1,0 +1,20 @@
+# Chuan hoa ky tu xuong dong giua Windows va macOS/Linux
+* text=auto eol=lf
+
+*.sql text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.docx binary
+*.bak binary

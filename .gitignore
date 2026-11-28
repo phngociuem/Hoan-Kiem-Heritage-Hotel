@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & runtime backups
+logs/
+*.log
+backups/
+*.bak
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
