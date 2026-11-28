@@ -129,7 +129,7 @@ function renderSidebar(activePage, user) {
   sidebarEl.innerHTML = `
     <div class="sidebar-brand">
       <div class="brand-title">Hoàn Kiếm Heritage</div>
-      <div class="brand-sub">Quản lý Quầy Lễ tân • Hà Nội</div>
+      <div class="brand-sub">Quầy lễ tân, Hà Nội</div>
     </div>
     <nav class="nav flex-column p-3 flex-grow-1">
       ${linksHtml}

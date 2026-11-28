@@ -32,9 +32,7 @@ function handleSqlError(res, err, duplicateMsg, fkMsg) {
   return res.status(500).json({ error: 'Lỗi xử lý cơ sở dữ liệu.' });
 }
 
-// ============================================================================
-// Dashboard Summary (chi tra ve so lieu that tu DB, khong gia lap)
-// ============================================================================
+// Dashboard Summary (chi tra ve so lieu that tu DB)
 router.get('/dashboard/summary', requireLogin, async (req, res) => {
   try {
     const pool = await getPool();
@@ -110,9 +108,7 @@ router.get('/dashboard/summary', requireLogin, async (req, res) => {
   }
 });
 
-// ============================================================================
-// RoomTypes API (Danh muc hang phong)
-// ============================================================================
+// API Hang phong (RoomTypes)
 router.get('/room-types', requireLogin, async (req, res) => {
   try {
     const pool = await getPool();
@@ -267,9 +263,7 @@ router.delete('/room-types/:id', requireLogin, requireAdmin, async (req, res) =>
   }
 });
 
-// ============================================================================
-// Rooms API (Tim kiem da tieu chi, loc, sap xep an toan, phan trang, CRUD)
-// ============================================================================
+// API Phong (tim kiem da tieu chi, loc, sap xep an toan, phan trang, CRUD)
 router.get('/rooms', requireLogin, async (req, res) => {
   try {
     const keyword = typeof req.query.q === 'string' ? req.query.q.trim() : '';

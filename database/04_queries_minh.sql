@@ -1,18 +1,11 @@
--- ============================================================================
 -- Phan 1 - Nguyen Ngoc Minh (24080439)
--- Tap truy van kiem thu phan he Phong & Hang phong (Q08, Q03, Q11)
--- Muc dich: Chung minh ky thuat Aggregate (MIN/MAX/AVG/COUNT), JOIN nhieu bang
---           va LEFT JOIN tim ban ghi chua co quan he theo dung yeu cau de thi.
--- ============================================================================
+-- Bo truy van phan he Phong va Hang phong (Q08, Q03, Q11)
 
 USE HoanKiemHeritageHotel;
 GO
 
--- ----------------------------------------------------------------------------
--- Q08 (Chay duoc ngay sau 01_part1_master_rooms.sql):
--- Thong ke so luong phong, gia thap nhat/cao nhat/trung binh theo tung hang phong
--- Ky thuat: Aggregate (COUNT, MIN, MAX, AVG, SUM CASE) + GROUP BY + ORDER BY
--- ----------------------------------------------------------------------------
+-- Q08 (chay ngay sau 01_part1_master_rooms.sql):
+-- Thong ke so phong, gia thap nhat, cao nhat va trung binh theo tung hang phong
 SELECT
     rt.RoomTypeID,
     rt.TypeName,
@@ -28,11 +21,8 @@ GROUP BY rt.RoomTypeID, rt.TypeName
 ORDER BY rt.TypeName ASC;
 GO
 
--- ----------------------------------------------------------------------------
--- Q03 (Chay sau khi ghep script 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):
--- Thong ke so luot dat phong (khong tinh don da huy) cua tung phong
--- Ky thuat: JOIN nhieu bang + COUNT(DISTINCT ...) + dieu kien loc dat trong ON
--- ----------------------------------------------------------------------------
+-- Q03 (mo comment chay sau khi co bang BookingRooms va Bookings cua Nguyen Tien Anh - 24080377):
+-- Dem so don dat hop le (bo don da huy) theo tung phong
 /*
 SELECT
     r.RoomID,
@@ -53,12 +43,9 @@ ORDER BY BookingCount DESC, r.RoomNumber ASC;
 GO
 */
 
--- ----------------------------------------------------------------------------
--- Q11 (Chay sau khi ghep script 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):
--- Tim cac phong chua tung co luot dat nao (hoac chi co don Cancelled)
--- Ky thuat: LEFT JOIN + b.Status <> 'Cancelled' trong ON + WHERE b.BookingID IS NULL
--- Luu y nghiep vu: Phong 404 va 405 duoc giu trong mau de kiem chung Q11.
--- ----------------------------------------------------------------------------
+-- Q11 (mo comment chay sau khi co bang BookingRooms va Bookings cua Nguyen Tien Anh - 24080377):
+-- Tim cac phong chua co don dat nao (hoac chi tung co don Cancelled)
+-- Mau phong 404 va 405 khong duoc gan don nao de kiem tra truy van nay.
 /*
 SELECT
     r.RoomID,

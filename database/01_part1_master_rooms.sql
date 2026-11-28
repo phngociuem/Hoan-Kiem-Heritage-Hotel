@@ -1,10 +1,7 @@
--- ============================================================================
 -- Phan 1 - Nguyen Ngoc Minh (24080439)
--- He thong Quan ly Quay Le tan - Khach san Hoan Kiem Heritage (Ha Noi)
--- Muc dich: Khoi tao Database, 3 bang nen tang (Users, RoomTypes, Rooms),
---           du lieu mau Ha Noi, Function fn_CalculateNights va View vw_RoomOverview.
--- Huong dan: Mo trong SSMS 19 va bam Execute (F5).
--- ============================================================================
+-- Khoi tao DB HoanKiemHeritageHotel, 3 bang goc (Users, RoomTypes, Rooms),
+-- du lieu mau Ha Noi, ham fn_CalculateNights va view vw_RoomOverview.
+-- Mo trong SSMS 19 va bam Execute (F5).
 
 SET NOCOUNT ON;
 GO
@@ -45,9 +42,7 @@ IF OBJECT_ID(N'dbo.Users', N'U') IS NOT NULL
     DROP TABLE dbo.Users;
 GO
 
--- ============================================================================
--- 1. Bang Users (Tai khoan Admin & Nhan vien Le tan)
--- ============================================================================
+-- 1. Bang Users (Tai khoan Admin va nhan vien le tan)
 CREATE TABLE dbo.Users (
     UserID       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Users PRIMARY KEY,
     Username     NVARCHAR(50)      NOT NULL CONSTRAINT UQ_Users_Username UNIQUE,
@@ -59,9 +54,7 @@ CREATE TABLE dbo.Users (
 );
 GO
 
--- ============================================================================
--- 2. Bang RoomTypes (Danh muc Hang phong va gia niem yet theo dem)
--- ============================================================================
+-- 2. Bang RoomTypes (Hang phong va gia niem yet theo dem)
 CREATE TABLE dbo.RoomTypes (
     RoomTypeID  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RoomTypes PRIMARY KEY,
     TypeName    NVARCHAR(60)      NOT NULL CONSTRAINT UQ_RoomTypes_TypeName UNIQUE,
@@ -71,9 +64,7 @@ CREATE TABLE dbo.RoomTypes (
 );
 GO
 
--- ============================================================================
--- 3. Bang Rooms (Danh sach 20 phong cua Khach san Hoan Kiem Heritage)
--- ============================================================================
+-- 3. Bang Rooms (Danh sach 20 phong cua khach san)
 CREATE TABLE dbo.Rooms (
     RoomID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Rooms PRIMARY KEY,
     RoomNumber NVARCHAR(10)      NOT NULL CONSTRAINT UQ_Rooms_RoomNumber UNIQUE,
@@ -85,9 +76,7 @@ CREATE TABLE dbo.Rooms (
 );
 GO
 
--- ============================================================================
--- 4. Du lieu mau Ha Noi (bcrypt hash that cho Admin@123 va Staff@123)
--- ============================================================================
+-- 4. Du lieu mau Ha Noi (bcrypt hash cho Admin@123 va Staff@123)
 INSERT INTO dbo.Users (Username, PasswordHash, FullName, Role, IsActive)
 VALUES
     (N'admin',  N'$2a$10$TtexC.gMfNSeMHPh9eJz5OtEiAT4Sy5fO.aQv/Th3DWJzRE8et6NS', N'Nguyễn Ngọc Minh (Quản lý)', N'Admin', 1),
@@ -99,14 +88,14 @@ GO
 
 INSERT INTO dbo.RoomTypes (TypeName, BasePrice, MaxGuests, Description)
 VALUES
-    (N'Standard Phố Cổ',    850000.00,  2, N'Phòng tiêu chuẩn ấm cúng, phù hợp khách công tác và cặp đôi'),
-    (N'Superior Cửa Sổ',    1150000.00, 2, N'Phòng có cửa sổ thoáng nhìn ra phố Hàng Trống'),
-    (N'Deluxe View Hồ',     1650000.00, 3, N'Phòng rộng có ban công hướng Hồ Hoàn Kiếm'),
-    (N'Family Suite',       2400000.00, 4, N'Phòng gia đình 2 giường lớn, khu vực tiếp khách riêng'),
-    (N'Heritage Executive', 3600000.00, 4, N'Hạng phòng cao cấp tầng 4 kèm phòng khách và bồn tắm đá');
+    (N'Standard Phố Cổ',    850000.00,  2, N'Phòng tiêu chuẩn 22m2, 1 giường Queen, phù hợp khách công tác và cặp đôi'),
+    (N'Superior Cửa Sổ',    1150000.00, 2, N'Phòng 26m2 có cửa sổ nhìn ra phố Hàng Trống, gồm ăn sáng'),
+    (N'Deluxe View Hồ',     1650000.00, 3, N'Phòng 32m2 có ban công hướng Hồ Hoàn Kiếm, gồm buffet sáng'),
+    (N'Family Suite',       2400000.00, 4, N'Phòng gia đình 42m2 với 2 giường lớn và khu tiếp khách riêng'),
+    (N'Heritage Executive', 3600000.00, 4, N'Phòng 50m2 ở tầng 4, có phòng khách riêng và bồn tắm đá');
 GO
 
--- 20 phong trai deu 4 tang (101-405); phong 404 va 405 giu trong de kiem thu Q11 sau nay
+-- 20 phong tren 4 tang (101-405). Phong 404 va 405 khong gan don de test truy van Q11.
 INSERT INTO dbo.Rooms (RoomNumber, Floor, RoomTypeID, Status, Note)
 SELECT v.RoomNumber, v.Floor, rt.RoomTypeID, v.Status, v.Note
 FROM (VALUES
@@ -128,16 +117,14 @@ FROM (VALUES
     (N'401', 4, N'Deluxe View Hồ',     N'Available',   N'Tầng cao, ban công thoáng'),
     (N'402', 4, N'Family Suite',       N'Available',   N'Góc hai mặt thoáng'),
     (N'403', 4, N'Heritage Executive', N'Available',   N'Phòng VIP hướng toàn cảnh Hồ Gươm'),
-    (N'404', 4, N'Heritage Executive', N'Available',   N'Phòng hạng sang mới hoàn thiện (dành kiểm thử Q11)'),
-    (N'405', 4, N'Family Suite',       N'Available',   N'Phòng dự phòng sự kiện (dành kiểm thử Q11)')
+    (N'404', 4, N'Heritage Executive', N'Available',   N'Phòng hạng sang tầng 4 mới hoàn thiện'),
+    (N'405', 4, N'Family Suite',       N'Available',   N'Phòng dự phòng cho đoàn hoặc sự kiện')
 ) AS v(RoomNumber, Floor, TypeName, Status, Note)
 INNER JOIN dbo.RoomTypes AS rt
     ON rt.TypeName = v.TypeName;
 GO
 
--- ============================================================================
 -- 5. Scalar Function tinh so dem luu tru (toi thieu 1 dem)
--- ============================================================================
 CREATE FUNCTION dbo.fn_CalculateNights
 (
     @CheckInDate  DATE,
@@ -154,9 +141,7 @@ BEGIN
 END;
 GO
 
--- ============================================================================
--- 6. View tong hop thong tin Phong va Hang phong (chi dinh ro cot, khong SELECT *)
--- ============================================================================
+-- 6. View thong tin phong va hang phong (liet ke ro cot, khong dung SELECT *)
 CREATE VIEW dbo.vw_RoomOverview
 AS
 SELECT
