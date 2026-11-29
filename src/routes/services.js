@@ -42,16 +42,22 @@ function validateServicePayload(body) {
   const isActive = parseActiveBit(body.isActive, true);
 
   if (!serviceName || serviceName.length > 100) {
-    return { error: 'Tên dịch vụ không được để trống và tối đa 100 ký tự.' };
+    return { field: 'serviceName', error: 'Tên dịch vụ không được để trống và tối đa 100 ký tự.' };
   }
   if (!category || category.length > 50) {
-    return { error: 'Nhóm dịch vụ không được để trống và tối đa 50 ký tự.' };
+    return { field: 'category', error: 'Nhóm dịch vụ không được để trống và tối đa 50 ký tự.' };
   }
-  if (unitPriceRaw === '' || unitPriceRaw === null || unitPriceRaw === undefined || !Number.isFinite(unitPrice) || unitPrice < 0) {
-    return { error: 'Đơn giá dịch vụ phải là số lớn hơn hoặc bằng 0.' };
+  if (
+    unitPriceRaw === '' ||
+    unitPriceRaw === null ||
+    unitPriceRaw === undefined ||
+    !Number.isFinite(unitPrice) ||
+    unitPrice < 0
+  ) {
+    return { field: 'unitPrice', error: 'Đơn giá dịch vụ phải là số lớn hơn hoặc bằng 0.' };
   }
   if (!unit || unit.length > 30) {
-    return { error: 'Đơn vị tính không được để trống và tối đa 30 ký tự.' };
+    return { field: 'unit', error: 'Đơn vị tính không được để trống và tối đa 30 ký tự.' };
   }
 
   return {
@@ -68,16 +74,21 @@ function validateServicePayload(body) {
 // Bat loi trung lap (2627/2601) va loi khoa ngoai (547) tu SQL Server
 function handleServiceSqlError(res, err) {
   if (err && (err.number === 2627 || err.number === 2601)) {
-    return res.status(409).json({ error: 'Tên dịch vụ này đã tồn tại trong danh mục.' });
+    return res.status(409).json({
+      field: 'serviceName',
+      error: 'Tên dịch vụ này đã tồn tại trong danh mục.',
+    });
   }
   if (err && err.number === 547) {
-    return res.status(409).json({ error: 'Dịch vụ đã được sử dụng trong đơn đặt phòng, không thể xóa.' });
+    return res.status(409).json({
+      error: 'Dịch vụ đã được sử dụng trong đơn đặt phòng hoặc hóa đơn, không thể xóa.',
+    });
   }
   console.error('Service SQL error:', err);
   return res.status(500).json({ error: 'Lỗi xử lý cơ sở dữ liệu.' });
 }
 
-// GET /api/services - Danh sach dich vu (Admin va Staff deu xem duoc)
+// GET /api/services - Danh sach dich vu + thong ke that (Admin va Staff deu xem duoc)
 router.get('/services', requireLogin, async (req, res) => {
   try {
     const keyword = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -152,6 +163,22 @@ router.get('/services', requireLogin, async (req, res) => {
       ORDER BY Category ASC
     `);
 
+    const statsResult = await pool.request().query(`
+      SELECT
+        COUNT(*) AS TotalServices,
+        SUM(CASE WHEN IsActive = 1 THEN 1 ELSE 0 END) AS ActiveCount,
+        SUM(CASE WHEN IsActive = 0 THEN 1 ELSE 0 END) AS InactiveCount,
+        COUNT(DISTINCT Category) AS CategoryCount
+      FROM dbo.Services
+    `);
+
+    const stats = statsResult.recordset[0] || {
+      TotalServices: 0,
+      ActiveCount: 0,
+      InactiveCount: 0,
+      CategoryCount: 0,
+    };
+
     return res.json({
       items: listResult.recordset,
       total,
@@ -159,6 +186,12 @@ router.get('/services', requireLogin, async (req, res) => {
       pageSize,
       totalPages,
       categories: categoriesResult.recordset.map((row) => row.Category),
+      summary: {
+        totalServices: stats.TotalServices || 0,
+        activeCount: stats.ActiveCount || 0,
+        inactiveCount: stats.InactiveCount || 0,
+        categoryCount: stats.CategoryCount || 0,
+      },
     });
   } catch (err) {
     console.error('List services error:', err);
@@ -171,7 +204,7 @@ router.post('/services', requireLogin, requireAdmin, async (req, res) => {
   try {
     const validation = validateServicePayload(req.body || {});
     if (validation.error) {
-      return res.status(400).json({ error: validation.error });
+      return res.status(400).json({ field: validation.field, error: validation.error });
     }
 
     const { serviceName, category, unitPrice, unit, isActive } = validation.data;
@@ -211,7 +244,7 @@ router.put('/services/:id', requireLogin, requireAdmin, async (req, res) => {
 
     const validation = validateServicePayload(req.body || {});
     if (validation.error) {
-      return res.status(400).json({ error: validation.error });
+      return res.status(400).json({ field: validation.field, error: validation.error });
     }
 
     const { serviceName, category, unitPrice, unit, isActive } = validation.data;
