@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý dịch vụ - Hoàn Kiếm Heritage</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+
+    <main class="main-area">
+      <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <h1 class="h5 fw-bold mb-0">Quản lý dịch vụ khách sạn</h1>
+          <div class="small text-muted">Danh mục và bảng giá dịch vụ tại Hoàn Kiếm Heritage, Hà Nội</div>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/customers.html" class="btn btn-outline-secondary btn-sm">Quản lý Khách hàng</a>
+          <button type="button" id="btnAddService" class="btn btn-primary btn-sm admin-only">
+            + Thêm dịch vụ mới
+          </button>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <!-- Thanh tim kiem, loc nhom va sap xep -->
+        <div class="card-panel p-3 mb-4">
+          <form id="filterForm" class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label for="filterKeyword" class="form-label small fw-medium mb-1">Tìm theo tên dịch vụ</label>
+              <input
+                type="text"
+                id="filterKeyword"
+                class="form-control form-control-sm"
+                placeholder="Ví dụ: Buffet sáng, Nội Bài, Massage..."
+              >
+            </div>
+            <div class="col-md-3">
+              <label for="filterCategory" class="form-label small fw-medium mb-1">Nhóm dịch vụ</label>
+              <select id="filterCategory" class="form-select form-select-sm">
+                <option value="">Tất cả nhóm</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="filterSort" class="form-label small fw-medium mb-1">Sắp xếp</label>
+              <select id="filterSort" class="form-select form-select-sm">
+                <option value="serviceId_asc">Mã dịch vụ (tăng dần)</option>
+                <option value="category_asc">Theo nhóm dịch vụ</option>
+                <option value="name_asc">Tên dịch vụ (A → Z)</option>
+                <option value="name_desc">Tên dịch vụ (Z → A)</option>
+                <option value="price_asc">Giá tăng dần</option>
+                <option value="price_desc">Giá giảm dần</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc</button>
+              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm">Đặt lại</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Bang danh sach dich vu -->
+        <div class="card-panel p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="small text-muted" id="servicesCountInfo">Đang tải...</div>
+            <div class="d-flex align-items-center gap-2">
+              <label for="pageSizeSelect" class="small text-muted mb-0">Hiển thị:</label>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;">
+                <option value="5">5 / trang</option>
+                <option value="10" selected>10 / trang</option>
+                <option value="20">20 / trang</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Mã DV</th>
+                  <th>Tên dịch vụ</th>
+                  <th>Nhóm dịch vụ</th>
+                  <th class="text-end">Đơn giá (VNĐ)</th>
+                  <th>Đơn vị tính</th>
+                  <th>Trạng thái</th>
+                  <th class="text-end admin-only">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="servicesTableBody">
+                <tr><td colspan="7" class="text-center text-muted py-4">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <nav class="mt-3 d-flex justify-content-end" aria-label="Phân trang dịch vụ">
+            <ul id="paginationList" class="pagination pagination-sm mb-0"></ul>
+          </nav>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Them / Sua dich vu (chi Admin) -->
+  <div class="modal fade" id="serviceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="serviceForm" class="modal-content" novalidate>
+        <div class="modal-header">
+          <h5 class="modal-title" id="serviceModalTitle">Thêm dịch vụ mới</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="serviceIdInput">
+          <div id="serviceFormError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="svcNameInput" class="form-label small fw-medium">Tên dịch vụ *</label>
+              <input
+                type="text"
+                id="svcNameInput"
+                class="form-control"
+                maxlength="100"
+                required
+                placeholder="Ví dụ: Buffet sáng Phố Cổ"
+              >
+            </div>
+            <div class="col-md-6">
+              <label for="svcCategoryInput" class="form-label small fw-medium">Nhóm dịch vụ *</label>
+              <select id="svcCategoryInput" class="form-select" required>
+                <option value="Ăn uống">Ăn uống</option>
+                <option value="Vận chuyển">Vận chuyển</option>
+                <option value="Giặt là">Giặt là</option>
+                <option value="Spa & Thư giãn">Spa &amp; Thư giãn</option>
+                <option value="Tour & Tiện ích">Tour &amp; Tiện ích</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="svcUnitInput" class="form-label small fw-medium">Đơn vị tính *</label>
+              <input
+                type="text"
+                id="svcUnitInput"
+                class="form-control"
+                maxlength="30"
+                required
+                placeholder="Suất, Chuyến, Kg, Lượt..."
+              >
+            </div>
+            <div class="col-12">
+              <label for="svcPriceInput" class="form-label small fw-medium">Đơn giá (VNĐ) *</label>
+              <input
+                type="number"
+                id="svcPriceInput"
+                class="form-control"
+                min="0"
+                step="1000"
+                required
+                placeholder="Ví dụ: 250000"
+              >
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="svcIsActiveInput" checked>
+                <label class="form-check-label small fw-medium" for="svcIsActiveInput">
+                  Đang hoạt động (cho phép lễ tân chọn khi đặt phòng)
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" id="btnSaveService" class="btn btn-primary">Lưu dịch vụ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const DEFAULT_CATEGORIES = [
+      'Ăn uống',
+      'Vận chuyển',
+      'Giặt là',
+      'Spa & Thư giãn',
+      'Tour & Tiện ích',
+    ];
+
+    const state = {
+      user: null,
+      services: [],
+      categories: [...DEFAULT_CATEGORIES],
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    };
+
+    let serviceModal;
+
+    function populateCategorySelects(dbCategories = []) {
+      const merged = Array.from(new Set([...DEFAULT_CATEGORIES, ...dbCategories])).filter(Boolean);
+      state.categories = merged;
+
+      const filterSelect = document.getElementById('filterCategory');
+      const currentFilter = filterSelect.value;
+      const filterCategories = dbCategories.length > 0 ? dbCategories : merged;
+      filterSelect.innerHTML =
+        '<option value="">Tất cả nhóm</option>' +
+        filterCategories
+          .map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
+          .join('');
+      if (filterCategories.includes(currentFilter)) {
+        filterSelect.value = currentFilter;
+      }
+
+      const modalSelect = document.getElementById('svcCategoryInput');
+      const currentModalVal = modalSelect.value;
+      modalSelect.innerHTML = merged
+        .map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
+        .join('');
+      if (merged.includes(currentModalVal)) {
+        modalSelect.value = currentModalVal;
+      }
+    }
+
+    function renderPagination() {
+      const ul = document.getElementById('paginationList');
+      const items = [];
+      items.push(`
+        <li class="page-item ${state.page <= 1 ? 'disabled' : ''}">
+          <button type="button" class="page-link" data-page="${state.page - 1}">Trước</button>
+        </li>
+      `);
+
+      for (let p = 1; p <= state.totalPages; p += 1) {
+        items.push(`
+          <li class="page-item ${p === state.page ? 'active' : ''}">
+            <button type="button" class="page-link" data-page="${p}">${p}</button>
+          </li>
+        `);
+      }
+
+      items.push(`
+        <li class="page-item ${state.page >= state.totalPages ? 'disabled' : ''}">
+          <button type="button" class="page-link" data-page="${state.page + 1}">Sau</button>
+        </li>
+      `);
+
+      ul.innerHTML = items.join('');
+    }
+
+    function renderServicesTable(total) {
+      const tbody = document.getElementById('servicesTableBody');
+      const isAdmin = state.user && state.user.role === 'Admin';
+      const colSpan = isAdmin ? 7 : 6;
+
+      document.getElementById('servicesCountInfo').textContent =
+        `Tìm thấy ${total} dịch vụ (Trang ${state.page}/${state.totalPages})`;
+
+      if (state.services.length === 0) {
+        tbody.innerHTML =
+          `<tr><td colspan="${colSpan}" class="text-center text-muted py-4">Không có dịch vụ nào khớp điều kiện lọc.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.services
+        .map((s) => {
+          const isActive = Boolean(s.IsActive);
+          const statusBadge = isActive
+            ? '<span class="status-badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>'
+            : '<span class="status-badge bg-secondary-subtle text-secondary border border-secondary-subtle">Ngừng hoạt động</span>';
+
+          const adminCell = isAdmin
+            ? `
+              <td class="text-end text-nowrap admin-only">
+                <button type="button" class="btn btn-outline-primary btn-sm admin-only btn-edit-svc" data-id="${escapeHtml(s.ServiceID)}">Sửa</button>
+                <button type="button" class="btn btn-outline-danger btn-sm admin-only btn-del-svc" data-id="${escapeHtml(s.ServiceID)}">Xóa</button>
+              </td>
+            `
+            : '';
+
+          return `
+            <tr>
+              <td class="text-muted fw-medium">#${escapeHtml(s.ServiceID)}</td>
+              <td class="fw-semibold">${escapeHtml(s.ServiceName)}</td>
+              <td><span class="badge bg-light text-dark border">${escapeHtml(s.Category)}</span></td>
+              <td class="text-end fw-semibold">${escapeHtml(formatVND(s.UnitPrice))}</td>
+              <td>${escapeHtml(s.Unit)}</td>
+              <td>${statusBadge}</td>
+              ${adminCell}
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadServices() {
+      const params = new URLSearchParams();
+      const q = document.getElementById('filterKeyword').value.trim();
+      const category = document.getElementById('filterCategory').value;
+      const sort = document.getElementById('filterSort').value;
+
+      if (q) params.set('q', q);
+      if (category) params.set('category', category);
+      params.set('sort', sort);
+      params.set('page', String(state.page));
+      params.set('pageSize', String(state.pageSize));
+
+      const data = await apiFetch(`/api/services?${params.toString()}`);
+      state.services = data.items || [];
+      state.page = data.page || 1;
+      state.totalPages = data.totalPages || 1;
+      populateCategorySelects(data.categories || []);
+
+      if (state.page > state.totalPages && state.totalPages >= 1) {
+        state.page = state.totalPages;
+        return loadServices();
+      }
+
+      renderServicesTable(data.total || 0);
+      renderPagination();
+    }
+
+    function openServiceModal(service = null) {
+      document.getElementById('serviceFormError').classList.add('d-none');
+
+      if (service) {
+        document.getElementById('serviceModalTitle').textContent = `Cập nhật dịch vụ #${service.ServiceID}`;
+        document.getElementById('serviceIdInput').value = service.ServiceID;
+        document.getElementById('svcNameInput').value = service.ServiceName || '';
+        document.getElementById('svcCategoryInput').value = service.Category || DEFAULT_CATEGORIES[0];
+        document.getElementById('svcUnitInput').value = service.Unit || '';
+        document.getElementById('svcPriceInput').value = service.UnitPrice ?? 0;
+        document.getElementById('svcIsActiveInput').checked = Boolean(service.IsActive);
+      } else {
+        document.getElementById('serviceModalTitle').textContent = 'Thêm dịch vụ mới';
+        document.getElementById('serviceIdInput').value = '';
+        document.getElementById('svcNameInput').value = '';
+        document.getElementById('svcCategoryInput').value = DEFAULT_CATEGORIES[0];
+        document.getElementById('svcUnitInput').value = '';
+        document.getElementById('svcPriceInput').value = '';
+        document.getElementById('svcIsActiveInput').checked = true;
+      }
+
+      serviceModal.show();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      serviceModal = new bootstrap.Modal(document.getElementById('serviceModal'));
+
+      try {
+        state.user = await initLayout('services');
+        await loadServices();
+      } catch (err) {
+        showToast(err.message || 'Không thể tải danh sách dịch vụ.', 'danger');
+      }
+
+      document.getElementById('filterForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        state.page = 1;
+        try {
+          await loadServices();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+
+      document.getElementById('filterCategory').addEventListener('change', async () => {
+        state.page = 1;
+        try {
+          await loadServices();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+
+      document.getElementById('btnResetFilters').addEventListener('click', async () => {
+        document.getElementById('filterKeyword').value = '';
+        document.getElementById('filterCategory').value = '';
+        document.getElementById('filterSort').value = 'serviceId_asc';
+        state.page = 1;
+        try {
+          await loadServices();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+
+      document.getElementById('pageSizeSelect').addEventListener('change', async (e) => {
+        state.pageSize = Number(e.target.value) || 10;
+        state.page = 1;
+        try {
+          await loadServices();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+
+      document.getElementById('paginationList').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-page]');
+        if (!btn) return;
+        const targetPage = Number(btn.dataset.page);
+        if (targetPage >= 1 && targetPage <= state.totalPages && targetPage !== state.page) {
+          state.page = targetPage;
+          try {
+            await loadServices();
+          } catch (err) {
+            showToast(err.message, 'danger');
+          }
+        }
+      });
+
+      document.getElementById('btnAddService').addEventListener('click', () => openServiceModal(null));
+
+      document.getElementById('servicesTableBody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-id]');
+        if (!btn) return;
+
+        const serviceId = Number(btn.dataset.id);
+        const service = state.services.find((s) => s.ServiceID === serviceId);
+        if (!service) return;
+
+        if (btn.classList.contains('btn-edit-svc')) {
+          openServiceModal(service);
+        } else if (btn.classList.contains('btn-del-svc')) {
+          if (!window.confirm(`Bạn chắc chắn muốn xóa dịch vụ "${service.ServiceName}"?`)) {
+            return;
+          }
+          try {
+            await apiFetch(`/api/services/${service.ServiceID}`, { method: 'DELETE' });
+            showToast(`Đã xóa dịch vụ "${service.ServiceName}".`);
+            await loadServices();
+          } catch (err) {
+            showToast(err.message, 'danger');
+          }
+        }
+      });
+
+      document.getElementById('serviceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('serviceFormError');
+        errBox.classList.add('d-none');
+
+        const serviceId = document.getElementById('serviceIdInput').value;
+        const rawPrice = document.getElementById('svcPriceInput').value.trim();
+        const payload = {
+          serviceName: document.getElementById('svcNameInput').value.trim(),
+          category: document.getElementById('svcCategoryInput').value.trim(),
+          unit: document.getElementById('svcUnitInput').value.trim(),
+          unitPrice: rawPrice === '' ? NaN : Number(rawPrice),
+          isActive: document.getElementById('svcIsActiveInput').checked,
+        };
+
+        if (!payload.serviceName || payload.serviceName.length > 100) {
+          errBox.textContent = 'Tên dịch vụ không được để trống và tối đa 100 ký tự.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!payload.category || payload.category.length > 50) {
+          errBox.textContent = 'Vui lòng chọn nhóm dịch vụ.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!payload.unit || payload.unit.length > 30) {
+          errBox.textContent = 'Đơn vị tính không được để trống và tối đa 30 ký tự.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!Number.isFinite(payload.unitPrice) || payload.unitPrice < 0) {
+          errBox.textContent = 'Đơn giá dịch vụ phải là số lớn hơn hoặc bằng 0.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+
+        const btnSave = document.getElementById('btnSaveService');
+        btnSave.disabled = true;
+
+        try {
+          if (serviceId) {
+            await apiFetch(`/api/services/${serviceId}`, {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            showToast(`Đã cập nhật dịch vụ "${payload.serviceName}".`);
+          } else {
+            await apiFetch('/api/services', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            showToast(`Đã thêm dịch vụ "${payload.serviceName}".`);
+          }
+          serviceModal.hide();
+          await loadServices();
+        } catch (err) {
+          errBox.textContent = err.message || 'Không thể lưu thông tin dịch vụ.';
+          errBox.classList.remove('d-none');
+          showToast(err.message || 'Thao tác thất bại.', 'danger');
+        } finally {
+          btnSave.disabled = false;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
