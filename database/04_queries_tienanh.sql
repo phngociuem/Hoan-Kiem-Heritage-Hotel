@@ -59,7 +59,7 @@ WHERE r.Status <> N'Maintenance'
         INNER JOIN dbo.Bookings AS b
             ON br.BookingID = b.BookingID
         WHERE br.RoomID = r.RoomID
-          AND b.Status <> N'Cancelled'
+          AND b.Status IN (N'Confirmed', N'CheckedIn')
           AND b.CheckInDate < @To
           AND b.CheckOutDate > @From
       )

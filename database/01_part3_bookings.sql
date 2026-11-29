@@ -1,6 +1,7 @@
 ﻿-- Phan 3 - Nguyen Tien Anh (24080377)
 -- 3 bang giao dich (Bookings, BookingRooms, BookingServices), SP sp_RecalculateBookingTotal,
--- 2 trigger (chan trung phong, tu cap nhat tong tien) va du lieu mau 40 don dat phong.
+-- 3 trigger (chan trung phong, tu cap nhat tong tien set-based, cap nhat ngay/trang thai Bookings)
+-- va du lieu mau 40 don dat phong.
 -- Thu tu chay: 01_part1_master_rooms.sql -> 01_part2_customers_services.sql -> file nay.
 -- Mo trong SSMS 19 va bam Execute (F5). Co the chay lai nhieu lan (reset du lieu Phan 3).
 
@@ -119,7 +120,7 @@ BEGIN
 END;
 GO
 
--- 6. Trigger 1: chan dat trung phong trong khoang ngay giao nhau (bo qua don Cancelled).
+-- 6. Trigger 1: chan dat trung phong trong khoang ngay giao nhau (chi tinh don Confirmed va CheckedIn).
 -- Hai khoang [A1, A2) va [B1, B2) giao nhau khi A1 < B2 AND A2 > B1,
 -- nen khach cu tra ngay 10/12 va khach moi nhan ngay 10/12 van hop le.
 CREATE TRIGGER dbo.trg_BookingRooms_CheckOverlap
@@ -146,8 +147,8 @@ BEGIN
         ON otherB.BookingID = otherBR.BookingID
     INNER JOIN dbo.Rooms AS r
         ON r.RoomID = i.RoomID
-    WHERE newB.Status <> N'Cancelled'
-      AND otherB.Status <> N'Cancelled'
+    WHERE newB.Status IN (N'Confirmed', N'CheckedIn')
+      AND otherB.Status IN (N'Confirmed', N'CheckedIn')
       AND newB.CheckInDate < otherB.CheckOutDate
       AND newB.CheckOutDate > otherB.CheckInDate;
 
@@ -161,9 +162,7 @@ BEGIN
 END;
 GO
 
--- 7. Trigger 2: tu cap nhat Bookings.TotalAmount khi them/sua/xoa phong hoac dich vu.
--- SQL Server chi cho 1 trigger gan vao 1 bang, nen trg_BookingItems_UpdateTotal
--- duoc tach thanh 2 trigger cung logic: mot cho BookingRooms, mot cho BookingServices.
+-- 7. Trigger 2: tu cap nhat Bookings.TotalAmount theo Set-Based khi them/sua/xoa phong hoac dich vu.
 CREATE TRIGGER dbo.trg_BookingItems_UpdateTotal
 ON dbo.BookingRooms
 AFTER INSERT, UPDATE, DELETE
@@ -171,21 +170,23 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @BookingID INT;
-    DECLARE curBooking CURSOR LOCAL FAST_FORWARD FOR
+    ;WITH Affected AS (
         SELECT BookingID FROM inserted
         UNION
-        SELECT BookingID FROM deleted;
-
-    OPEN curBooking;
-    FETCH NEXT FROM curBooking INTO @BookingID;
-    WHILE @@FETCH_STATUS = 0
-    BEGIN
-        EXEC dbo.sp_RecalculateBookingTotal @BookingID = @BookingID;
-        FETCH NEXT FROM curBooking INTO @BookingID;
-    END
-    CLOSE curBooking;
-    DEALLOCATE curBooking;
+        SELECT BookingID FROM deleted
+    )
+    UPDATE b
+    SET TotalAmount =
+          dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate)
+        * ISNULL((SELECT SUM(br.PricePerNight)
+                  FROM dbo.BookingRooms AS br
+                  WHERE br.BookingID = b.BookingID), 0)
+        + ISNULL((SELECT SUM(bs.Quantity * bs.UnitPrice)
+                  FROM dbo.BookingServices AS bs
+                  WHERE bs.BookingID = b.BookingID), 0)
+    FROM dbo.Bookings AS b
+    INNER JOIN Affected AS a
+        ON a.BookingID = b.BookingID;
 END;
 GO
 
@@ -196,21 +197,82 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @BookingID INT;
-    DECLARE curBooking CURSOR LOCAL FAST_FORWARD FOR
+    ;WITH Affected AS (
         SELECT BookingID FROM inserted
         UNION
-        SELECT BookingID FROM deleted;
+        SELECT BookingID FROM deleted
+    )
+    UPDATE b
+    SET TotalAmount =
+          dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate)
+        * ISNULL((SELECT SUM(br.PricePerNight)
+                  FROM dbo.BookingRooms AS br
+                  WHERE br.BookingID = b.BookingID), 0)
+        + ISNULL((SELECT SUM(bs.Quantity * bs.UnitPrice)
+                  FROM dbo.BookingServices AS bs
+                  WHERE bs.BookingID = b.BookingID), 0)
+    FROM dbo.Bookings AS b
+    INNER JOIN Affected AS a
+        ON a.BookingID = b.BookingID;
+END;
+GO
 
-    OPEN curBooking;
-    FETCH NEXT FROM curBooking INTO @BookingID;
-    WHILE @@FETCH_STATUS = 0
+-- Trigger 3: chan trung phong va cap nhat TotalAmount khi sua ngay hoac trang thai tren Bookings
+CREATE TRIGGER dbo.trg_Bookings_UpdateDatesOrStatus
+ON dbo.Bookings
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status))
+        RETURN;
+
+    DECLARE @RoomNumber NVARCHAR(10);
+    DECLARE @OtherCode  NVARCHAR(20);
+    DECLARE @Message    NVARCHAR(300);
+
+    SELECT TOP (1)
+        @RoomNumber = r.RoomNumber,
+        @OtherCode  = otherB.BookingCode
+    FROM inserted AS i
+    INNER JOIN dbo.BookingRooms AS br
+        ON br.BookingID = i.BookingID
+    INNER JOIN dbo.BookingRooms AS otherBR
+        ON otherBR.RoomID = br.RoomID
+        AND otherBR.BookingID <> i.BookingID
+    INNER JOIN dbo.Bookings AS otherB
+        ON otherB.BookingID = otherBR.BookingID
+    INNER JOIN dbo.Rooms AS r
+        ON r.RoomID = br.RoomID
+    WHERE i.Status IN (N'Confirmed', N'CheckedIn')
+      AND otherB.Status IN (N'Confirmed', N'CheckedIn')
+      AND i.CheckInDate < otherB.CheckOutDate
+      AND i.CheckOutDate > otherB.CheckInDate;
+
+    IF @RoomNumber IS NOT NULL
     BEGIN
-        EXEC dbo.sp_RecalculateBookingTotal @BookingID = @BookingID;
-        FETCH NEXT FROM curBooking INTO @BookingID;
+        SET @Message = N'Phòng ' + @RoomNumber + N' đã có đơn ' + @OtherCode + N' trong khoảng ngày này.';
+        RAISERROR(@Message, 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
     END
-    CLOSE curBooking;
-    DEALLOCATE curBooking;
+
+    IF UPDATE(CheckInDate) OR UPDATE(CheckOutDate)
+    BEGIN
+        UPDATE b
+        SET TotalAmount =
+              dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate)
+            * ISNULL((SELECT SUM(br.PricePerNight)
+                      FROM dbo.BookingRooms AS br
+                      WHERE br.BookingID = b.BookingID), 0)
+            + ISNULL((SELECT SUM(bs.Quantity * bs.UnitPrice)
+                      FROM dbo.BookingServices AS bs
+                      WHERE bs.BookingID = b.BookingID), 0)
+        FROM dbo.Bookings AS b
+        INNER JOIN inserted AS i
+            ON i.BookingID = b.BookingID;
+    END
 END;
 GO
 
