@@ -574,6 +574,14 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
         }
       }
 
+      // 1) Bo phong khong con chon truoc khi doi ngay tren Bookings de tranh trigger bao trung phong cu
+      for (const roomId of removedIds) {
+        await new sql.Request(tx)
+          .input('BookingID', sql.Int, bookingId)
+          .input('RoomID', sql.Int, roomId)
+          .query('DELETE FROM dbo.BookingRooms WHERE BookingID = @BookingID AND RoomID = @RoomID');
+      }
+
       await new sql.Request(tx)
         .input('BookingID', sql.Int, bookingId)
         .input('CustomerID', sql.Int, data.customerId)
@@ -594,14 +602,6 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
         for (const roomId of oldRoomIds) {
           if (rooms.get(roomId).Status === 'Occupied') await setRoomStatus(tx, roomId, 'Available');
         }
-      }
-
-      // 1) Bo phong khong con chon
-      for (const roomId of removedIds) {
-        await new sql.Request(tx)
-          .input('BookingID', sql.Int, bookingId)
-          .input('RoomID', sql.Int, roomId)
-          .query('DELETE FROM dbo.BookingRooms WHERE BookingID = @BookingID AND RoomID = @RoomID');
       }
 
       // 2) Cham vao cac phong giu lai de Trigger 1 kiem tra lai theo ngay moi
