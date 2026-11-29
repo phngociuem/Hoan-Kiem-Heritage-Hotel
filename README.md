@@ -46,28 +46,45 @@ HoanKiemHeritageHotel/
 
 ## 2. Cách cài đặt và chạy Phần 1
 
-### Bước 1: Chạy file SQL trên SSMS 19
-1. Mở SQL Server Management Studio 19 (SSMS 19), kết nối tới `.\SQLEXPRESS` (hoặc `localhost`).
-2. Mở `database/01_part1_master_rooms.sql` rồi bấm Execute (`F5`).
-3. Kiểm tra tab Messages báo thành công: DB `HoanKiemHeritageHotel` sẽ có 3 bảng (`Users`, `RoomTypes`, `Rooms`), `dbo.fn_CalculateNights`, `dbo.vw_RoomOverview` cùng dữ liệu mẫu (5 tài khoản, 5 hạng phòng, 20 phòng `101-405`).
+Yêu cầu cài sẵn **Node.js LTS (v20+)**, **Git** và **VS Code**.
 
-### Bước 2: Bật đăng nhập SQL (`sa` / `Hotel@2026`) và cổng TCP/IP `1433`
-1. Trong SSMS, chuột phải tên Server > Properties > Security, chọn **SQL Server and Windows Authentication mode** rồi bấm OK.
-2. Mở Security > Logins, chuột phải `sa` > Properties: đặt mật khẩu chung của nhóm là `Hotel@2026`, bỏ tích *Enforce password expiration*, sau đó vào mục Status chọn Login là **Enabled** rồi bấm OK.
-3. Nhấn `Windows + R`, gõ `SQLServerManager15.msc` (hoặc mở SQL Server 2019 Configuration Manager) > SQL Server Network Configuration > Protocols for SQLEXPRESS (hoặc `MSSQLSERVER`), chuột phải **TCP/IP** chọn **Enable**.
-4. Nháy đúp **TCP/IP**, sang tab IP Addresses, kéo xuống mục IPAll: xóa trống ô TCP Dynamic Ports, điền `1433` vào ô TCP Port rồi bấm OK.
+### Bước 1: Clone repo và cài thư viện
+```bash
+git clone https://github.com/phngociuem/Hoan-Kiem-Heritage-Hotel.git
+cd Hoan-Kiem-Heritage-Hotel
+```
+Tạo file `.env` (file `.env.example` đã điền sẵn `DB_USER=sa` và `DB_PASSWORD=Hotel@2026`, máy nào đặt khác thì sửa lại trong `.env`):
+- Windows: `copy .env.example .env`
+- macOS: `cp .env.example .env`
+
+Sau đó chạy `npm install` (nếu PowerShell chặn `npm`, chạy `npm.cmd install`).
+
+### Bước 2: Cấu hình SQL Server (`sa`, mật khẩu `Hotel@2026`, cổng `1433`)
+
+**Trên Windows (SQL Server 2019 + SSMS 19):**
+1. Mở SSMS 19, kết nối tới `localhost` hoặc `.\SQLEXPRESS`.
+2. Chuột phải tên Server > Properties > Security, chọn **SQL Server and Windows Authentication mode** rồi bấm OK.
+3. Mở Security > Logins, chuột phải `sa` > Properties: đặt mật khẩu `Hotel@2026`, bỏ tích *Enforce password expiration*; sang tab Status chọn Login là **Enabled** rồi bấm OK.
+4. Nhấn `Windows + R`, gõ `SQLServerManager15.msc` > SQL Server Network Configuration > Protocols for SQLEXPRESS (hoặc `MSSQLSERVER`), bật **TCP/IP**. Nháy đúp **TCP/IP**, sang tab IP Addresses mục IPAll: xóa trống ô TCP Dynamic Ports, điền `1433` vào ô TCP Port rồi bấm OK.
 5. Sang mục SQL Server Services, chuột phải SQL Server (SQLEXPRESS) chọn **Restart**.
 
-### Bước 3: Tạo `.env` và chạy Web Server
-```powershell
-copy .env.example .env
-# File .env.example đã điền sẵn DB_USER=sa và DB_PASSWORD=Hotel@2026 (ai đặt mật khẩu khác thì sửa trong .env máy mình)
-npm.cmd install
-node src/app.js
-```
-Nếu dùng PowerShell và lệnh `npm` bị chặn Execution Policy, hãy chạy `npm.cmd install` và `node src/app.js` (hoặc `npm.cmd start`).
+**Trên macOS (MacBook):**
+Cài **Docker Desktop** và extension **SQL Server (mssql)** trong VS Code, rồi chọn 1 trong 2 cách:
+- *Chạy local (khuyên dùng):*
+  - Chip Apple Silicon (M1 đến M4):
+    ```bash
+    docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Hotel@2026" -p 1433:1433 --name sqlserver -d mcr.microsoft.com/azure-sql-edge
+    ```
+  - Chip Intel (hoặc đã bật Rosetta):
+    ```bash
+    docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Hotel@2026" -p 1433:1433 --name sqlserver -d mcr.microsoft.com/mssql/server:2022-latest
+    ```
+- *Hoặc nối sang SQL Server máy Windows trong nhóm:* Máy Windows mở Firewall TCP cổng `1433` và lấy IP (cùng Wi-Fi hoặc Tailscale), máy Mac sửa `DB_SERVER=<IP_Windows>` trong file `.env`.
 
-Mở trình duyệt tại `http://localhost:3000`.
+### Bước 3: Chạy file SQL và khởi chạy Web
+1. Mở `database/01_part1_master_rooms.sql` trên SSMS 19 (Windows) hoặc VS Code extension MSSQL (macOS, kết nối `localhost,1433`), bấm Execute (`F5`).
+2. Kiểm tra thông báo thành công: DB `HoanKiemHeritageHotel` có 3 bảng (`Users`, `RoomTypes`, `Rooms`), `dbo.fn_CalculateNights`, `dbo.vw_RoomOverview` và dữ liệu mẫu (5 tài khoản, 5 hạng phòng, 20 phòng `101-405`).
+3. Chạy `node src/app.js` (hoặc `npm.cmd start` trên Windows) rồi mở trình duyệt tại `http://localhost:3000`.
 
 ## 3. Tài khoản đăng nhập mẫu trên Web
 

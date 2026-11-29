@@ -39,7 +39,7 @@ cd Hoan-Kiem-Heritage-Hotel
 copy .env.example .env
 npm install
 ```
-Nếu PowerShell chặn lệnh `npm`, chạy `npm.cmd install`.
+Trên macOS dùng `cp .env.example .env`. Nếu PowerShell trên Windows chặn lệnh `npm`, chạy `npm.cmd install`.
 
 ### Bước 2: Kéo bản mới nhất từ `main` trước khi làm
 ```bash
@@ -54,7 +54,7 @@ git checkout -b feature/ten-phan-he
 Ví dụ: `git checkout -b feature/dang-cust-svc`.
 
 ### Bước 4: Kiểm tra SQL và code trước khi commit
-1. Chạy thử file `.sql` của bạn trên SSMS 19 (sau khi đã chạy `01_part1_master_rooms.sql`).
+1. Chạy thử file `.sql` của bạn trên SSMS 19 (hoặc extension MSSQL trong VS Code trên macOS) sau khi đã chạy `01_part1_master_rooms.sql`.
 2. Kiểm tra cú pháp file JavaScript mới viết:
    ```bash
    node --check src/routes/ten_file_cua_ban.js
