@@ -4,6 +4,8 @@ const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 
+const MAX_SQL_INT = 2147483647;
+
 // Bang anh xa cot sap xep an toan (Allowlist) de chong SQL Injection qua ORDER BY
 const ALLOWED_CUSTOMER_SORTS = {
   createdAt_desc: 'c.CreatedAt DESC, c.CustomerID DESC',
@@ -14,17 +16,22 @@ const ALLOWED_CUSTOMER_SORTS = {
   id_desc: 'c.CustomerID DESC',
 };
 
-// Bang anh xa tieu chi tim kiem an toan (Allowlist)
+// Bang anh xa tieu chi tim kiem an toan (Allowlist), thoat ky tu dai dien LIKE
 const ALLOWED_SEARCH_FIELDS = {
-  all: '(c.FullName LIKE @Keyword OR c.Phone LIKE @Keyword OR c.IdentityNumber LIKE @Keyword)',
-  name: 'c.FullName LIKE @Keyword',
-  phone: 'c.Phone LIKE @Keyword',
-  cccd: 'c.IdentityNumber LIKE @Keyword',
+  all: "(c.FullName LIKE @Keyword ESCAPE '\\' OR c.Phone LIKE @Keyword ESCAPE '\\' OR c.IdentityNumber LIKE @Keyword ESCAPE '\\')",
+  name: "c.FullName LIKE @Keyword ESCAPE '\\'",
+  phone: "c.Phone LIKE @Keyword ESCAPE '\\'",
+  cccd: "c.IdentityNumber LIKE @Keyword ESCAPE '\\'",
 };
 
 function parsePositiveInt(value) {
   const num = Number(value);
-  return Number.isInteger(num) && num > 0 ? num : null;
+  return Number.isInteger(num) && num > 0 && num <= MAX_SQL_INT ? num : null;
+}
+
+// Thoat cac ky tu dac biet cua LIKE trong SQL Server (%, _, [, \)
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_\[]/g, '\\$&');
 }
 
 // Kiem tra du lieu dau vao cho ca POST (them) va PUT (sua) khach hang
@@ -41,6 +48,7 @@ function validateCustomerPayload(body) {
   if (!/^0\d{9}$/.test(phone)) {
     return { field: 'phone', error: 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.' };
   }
+  // Ho tro ca CMND 9 so cu va CCCD 12 so moi (9-12 chu so)
   if (!/^\d{9,12}$/.test(identityNumber)) {
     return { field: 'identityNumber', error: 'Số CCCD phải gồm từ 9 đến 12 chữ số.' };
   }
@@ -108,7 +116,6 @@ router.get('/customers', requireLogin, async (req, res) => {
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
     const pageSize = Math.min(rawPageSize, 50);
-    const offset = (page - 1) * pageSize;
 
     const pool = await getPool();
     const countReq = pool.request();
@@ -116,10 +123,11 @@ router.get('/customers', requireLogin, async (req, res) => {
 
     let whereClause = '1 = 1';
     if (keyword) {
-      const likeValue = `%${keyword}%`;
+      const escapedKeyword = escapeLikePattern(keyword.slice(0, 100));
+      const likeValue = `%${escapedKeyword}%`;
       whereClause = searchSql;
-      countReq.input('Keyword', sql.NVarChar(120), likeValue);
-      listReq.input('Keyword', sql.NVarChar(120), likeValue);
+      countReq.input('Keyword', sql.NVarChar(255), likeValue);
+      listReq.input('Keyword', sql.NVarChar(255), likeValue);
     }
 
     const countResult = await countReq.query(`
@@ -130,6 +138,8 @@ router.get('/customers', requireLogin, async (req, res) => {
 
     const total = countResult.recordset[0] ? countResult.recordset[0].Total : 0;
     const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+    const safePage = Math.min(page, totalPages);
+    const offset = (safePage - 1) * pageSize;
 
     listReq.input('Offset', sql.Int, offset);
     listReq.input('PageSize', sql.Int, pageSize);
@@ -193,7 +203,7 @@ router.get('/customers', requireLogin, async (req, res) => {
     return res.json({
       items: listResult.recordset,
       total,
-      page,
+      page: safePage,
       pageSize,
       totalPages,
       summary: {

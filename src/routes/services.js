@@ -4,6 +4,9 @@ const { requireLogin, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
+const MAX_SQL_INT = 2147483647;
+const MAX_UNIT_PRICE = 9999999999.99; // Gioi han toi da cua kieu DECIMAL(12,2) trong SQL Server
+
 // Bang anh xa cot sap xep an toan (Allowlist) de chong SQL Injection qua ORDER BY
 const ALLOWED_SERVICE_SORTS = {
   serviceId_asc: 's.ServiceID ASC',
@@ -17,7 +20,12 @@ const ALLOWED_SERVICE_SORTS = {
 
 function parsePositiveInt(value) {
   const num = Number(value);
-  return Number.isInteger(num) && num > 0 ? num : null;
+  return Number.isInteger(num) && num > 0 && num <= MAX_SQL_INT ? num : null;
+}
+
+// Thoat cac ky tu dac biet cua LIKE trong SQL Server (%, _, [, \)
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_\[]/g, '\\$&');
 }
 
 function parseActiveBit(value, defaultValue = true) {
@@ -39,6 +47,7 @@ function validateServicePayload(body) {
   const unit = typeof body.unit === 'string' ? body.unit.trim() : '';
   const unitPriceRaw = body.unitPrice;
   const unitPrice = Number(unitPriceRaw);
+  const roundedPrice = Math.round(unitPrice * 100) / 100;
   const isActive = parseActiveBit(body.isActive, true);
 
   if (!serviceName || serviceName.length > 100) {
@@ -52,9 +61,13 @@ function validateServicePayload(body) {
     unitPriceRaw === null ||
     unitPriceRaw === undefined ||
     !Number.isFinite(unitPrice) ||
-    unitPrice < 0
+    roundedPrice < 0 ||
+    roundedPrice > MAX_UNIT_PRICE
   ) {
-    return { field: 'unitPrice', error: 'Đơn giá dịch vụ phải là số lớn hơn hoặc bằng 0.' };
+    return {
+      field: 'unitPrice',
+      error: 'Đơn giá dịch vụ phải từ 0 đến 9.999.999.999,99 VNĐ.',
+    };
   }
   if (!unit || unit.length > 30) {
     return { field: 'unit', error: 'Đơn vị tính không được để trống và tối đa 30 ký tự.' };
@@ -64,7 +77,7 @@ function validateServicePayload(body) {
     data: {
       serviceName,
       category,
-      unitPrice,
+      unitPrice: roundedPrice,
       unit,
       isActive,
     },
@@ -100,7 +113,6 @@ router.get('/services', requireLogin, async (req, res) => {
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
     const pageSize = Math.min(rawPageSize, 50);
-    const offset = (page - 1) * pageSize;
 
     const pool = await getPool();
     const countReq = pool.request();
@@ -109,10 +121,11 @@ router.get('/services', requireLogin, async (req, res) => {
     const conditions = ['1 = 1'];
 
     if (keyword) {
-      const likeValue = `%${keyword}%`;
-      conditions.push('s.ServiceName LIKE @Keyword');
-      countReq.input('Keyword', sql.NVarChar(120), likeValue);
-      listReq.input('Keyword', sql.NVarChar(120), likeValue);
+      const escapedKeyword = escapeLikePattern(keyword.slice(0, 100));
+      const likeValue = `%${escapedKeyword}%`;
+      conditions.push("s.ServiceName LIKE @Keyword ESCAPE '\\'");
+      countReq.input('Keyword', sql.NVarChar(255), likeValue);
+      listReq.input('Keyword', sql.NVarChar(255), likeValue);
     }
 
     if (category) {
@@ -138,6 +151,8 @@ router.get('/services', requireLogin, async (req, res) => {
 
     const total = countResult.recordset[0] ? countResult.recordset[0].Total : 0;
     const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+    const safePage = Math.min(page, totalPages);
+    const offset = (safePage - 1) * pageSize;
 
     listReq.input('Offset', sql.Int, offset);
     listReq.input('PageSize', sql.Int, pageSize);
@@ -182,7 +197,7 @@ router.get('/services', requireLogin, async (req, res) => {
     return res.json({
       items: listResult.recordset,
       total,
-      page,
+      page: safePage,
       pageSize,
       totalPages,
       categories: categoriesResult.recordset.map((row) => row.Category),
