@@ -1,0 +1,426 @@
+const express = require('express');
+const { sql, getPool } = require('../config/db');
+const { requireLogin } = require('../middleware/auth');
+
+const router = express.Router();
+
+// Bang anh xa cot sap xep an toan (Allowlist) de chong SQL Injection qua ORDER BY
+const ALLOWED_CUSTOMER_SORTS = {
+  createdAt_desc: 'c.CreatedAt DESC, c.CustomerID DESC',
+  createdAt_asc: 'c.CreatedAt ASC, c.CustomerID ASC',
+  name_asc: 'c.FullName ASC, c.CustomerID ASC',
+  name_desc: 'c.FullName DESC, c.CustomerID DESC',
+  id_asc: 'c.CustomerID ASC',
+  id_desc: 'c.CustomerID DESC',
+};
+
+// Bang anh xa tieu chi tim kiem an toan (Allowlist)
+const ALLOWED_SEARCH_FIELDS = {
+  all: '(c.FullName LIKE @Keyword OR c.Phone LIKE @Keyword OR c.IdentityNumber LIKE @Keyword)',
+  name: 'c.FullName LIKE @Keyword',
+  phone: 'c.Phone LIKE @Keyword',
+  cccd: 'c.IdentityNumber LIKE @Keyword',
+};
+
+function parsePositiveInt(value) {
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+// Kiem tra du lieu dau vao cho ca POST (them) va PUT (sua) khach hang
+function validateCustomerPayload(body) {
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const identityNumber = typeof body.identityNumber === 'string' ? body.identityNumber.trim() : '';
+  const address = typeof body.address === 'string' ? body.address.trim() : '';
+
+  if (!fullName || fullName.length > 100) {
+    return { field: 'fullName', error: 'Họ và tên phải từ 1 đến 100 ký tự.' };
+  }
+  if (!/^0\d{9}$/.test(phone)) {
+    return { field: 'phone', error: 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.' };
+  }
+  if (!/^\d{9,12}$/.test(identityNumber)) {
+    return { field: 'identityNumber', error: 'Số CCCD phải gồm từ 9 đến 12 chữ số.' };
+  }
+  if (email && (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return { field: 'email', error: 'Địa chỉ Email không hợp lệ (tối đa 120 ký tự).' };
+  }
+  if (address.length > 255) {
+    return { field: 'address', error: 'Địa chỉ tối đa 255 ký tự.' };
+  }
+
+  return {
+    data: {
+      fullName,
+      phone,
+      email: email || null,
+      identityNumber,
+      address: address || null,
+    },
+  };
+}
+
+// Bat loi trung lap (2627/2601) va loi khoa ngoai (547) tu SQL Server
+function handleCustomerSqlError(res, err) {
+  if (err && (err.number === 2627 || err.number === 2601)) {
+    const msg = String(err.message || '');
+    if (msg.includes('UQ_Customers_Phone')) {
+      return res.status(409).json({
+        field: 'phone',
+        error: 'Số điện thoại này đã tồn tại trong hệ thống.',
+      });
+    }
+    if (msg.includes('UQ_Customers_Email')) {
+      return res.status(409).json({
+        field: 'email',
+        error: 'Địa chỉ Email này đã tồn tại trong hệ thống.',
+      });
+    }
+    if (msg.includes('UQ_Customers_IdentityNumber')) {
+      return res.status(409).json({
+        field: 'identityNumber',
+        error: 'Số CCCD này đã tồn tại trong hệ thống.',
+      });
+    }
+    return res.status(409).json({ error: 'Số điện thoại, Email hoặc CCCD đã tồn tại.' });
+  }
+
+  if (err && err.number === 547) {
+    return res.status(409).json({ error: 'Khách hàng đã có đơn đặt phòng, không thể xóa.' });
+  }
+
+  console.error('Customer SQL error:', err);
+  return res.status(500).json({ error: 'Lỗi xử lý cơ sở dữ liệu.' });
+}
+
+// GET /api/customers - Danh sach khach hang (tim kiem, sap xep allowlist, phan trang OFFSET/FETCH, thong ke that)
+router.get('/customers', requireLogin, async (req, res) => {
+  try {
+    const keyword = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const searchFieldKey = typeof req.query.searchField === 'string' ? req.query.searchField.trim() : 'all';
+    const searchSql = ALLOWED_SEARCH_FIELDS[searchFieldKey] || ALLOWED_SEARCH_FIELDS.all;
+
+    const sortKey = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'createdAt_desc';
+    const orderBySql = ALLOWED_CUSTOMER_SORTS[sortKey] || ALLOWED_CUSTOMER_SORTS.createdAt_desc;
+
+    const page = parsePositiveInt(req.query.page) || 1;
+    const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
+    const pageSize = Math.min(rawPageSize, 50);
+    const offset = (page - 1) * pageSize;
+
+    const pool = await getPool();
+    const countReq = pool.request();
+    const listReq = pool.request();
+
+    let whereClause = '1 = 1';
+    if (keyword) {
+      const likeValue = `%${keyword}%`;
+      whereClause = searchSql;
+      countReq.input('Keyword', sql.NVarChar(120), likeValue);
+      listReq.input('Keyword', sql.NVarChar(120), likeValue);
+    }
+
+    const countResult = await countReq.query(`
+      SELECT COUNT(*) AS Total
+      FROM dbo.Customers AS c
+      WHERE ${whereClause}
+    `);
+
+    const total = countResult.recordset[0] ? countResult.recordset[0].Total : 0;
+    const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+
+    listReq.input('Offset', sql.Int, offset);
+    listReq.input('PageSize', sql.Int, pageSize);
+
+    const listResult = await listReq.query(`
+      SELECT
+        c.CustomerID,
+        c.FullName,
+        c.Phone,
+        c.Email,
+        c.IdentityNumber,
+        c.Address,
+        c.CreatedAt
+      FROM dbo.Customers AS c
+      WHERE ${whereClause}
+      ORDER BY ${orderBySql}
+      OFFSET @Offset ROWS
+      FETCH NEXT @PageSize ROWS ONLY
+    `);
+
+    // Thong ke thuc te tu SQL Server cho cac the KPI
+    const statsResult = await pool.request().query(`
+      SELECT
+        COUNT(*) AS TotalCustomers,
+        SUM(CASE WHEN CreatedAt >= DATEADD(DAY, -30, SYSDATETIME()) THEN 1 ELSE 0 END) AS NewCustomers30d,
+        CASE WHEN OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL THEN 1 ELSE 0 END AS HasBookingsTable
+      FROM dbo.Customers
+    `);
+
+    const baseStats = statsResult.recordset[0] || {
+      TotalCustomers: 0,
+      NewCustomers30d: 0,
+      HasBookingsTable: 0,
+    };
+
+    const hasBookingsTable = baseStats.HasBookingsTable === 1;
+    let withBookingsCount = null;
+    let withoutBookingsCount = null;
+
+    if (hasBookingsTable) {
+      const bookingStatsResult = await pool.request().query(`
+        SELECT
+          SUM(CASE WHEN bStats.ValidBookings > 0 THEN 1 ELSE 0 END) AS WithBookingsCount,
+          SUM(CASE WHEN bStats.ValidBookings = 0 THEN 1 ELSE 0 END) AS WithoutBookingsCount
+        FROM (
+          SELECT
+            c.CustomerID,
+            COUNT(b.BookingID) AS ValidBookings
+          FROM dbo.Customers AS c
+          LEFT JOIN dbo.Bookings AS b
+            ON c.CustomerID = b.CustomerID
+            AND b.Status <> N'Cancelled'
+          GROUP BY c.CustomerID
+        ) AS bStats
+      `);
+      const bs = bookingStatsResult.recordset[0];
+      withBookingsCount = bs ? bs.WithBookingsCount || 0 : 0;
+      withoutBookingsCount = bs ? bs.WithoutBookingsCount || 0 : 0;
+    }
+
+    return res.json({
+      items: listResult.recordset,
+      total,
+      page,
+      pageSize,
+      totalPages,
+      summary: {
+        totalCustomers: baseStats.TotalCustomers || 0,
+        newCustomers30d: baseStats.NewCustomers30d || 0,
+        hasBookingsTable,
+        withBookingsCount,
+        withoutBookingsCount,
+      },
+    });
+  } catch (err) {
+    console.error('List customers error:', err);
+    return res.status(500).json({ error: 'Không thể tải danh sách khách hàng.' });
+  }
+});
+
+// GET /api/customers/:id - Xem chi tiet khach hang va lich su dat phong (neu bang Bookings da ton tai)
+router.get('/customers/:id', requireLogin, async (req, res) => {
+  try {
+    const customerId = parsePositiveInt(req.params.id);
+    if (!customerId) {
+      return res.status(400).json({ error: 'Mã khách hàng không hợp lệ.' });
+    }
+
+    const pool = await getPool();
+    const customerResult = await pool
+      .request()
+      .input('CustomerID', sql.Int, customerId)
+      .query(`
+        SELECT
+          CustomerID,
+          FullName,
+          Phone,
+          Email,
+          IdentityNumber,
+          Address,
+          CreatedAt
+        FROM dbo.Customers
+        WHERE CustomerID = @CustomerID
+      `);
+
+    const customer = customerResult.recordset[0];
+    if (!customer) {
+      return res.status(404).json({ error: 'Không tìm thấy khách hàng.' });
+    }
+
+    // Kiem tra bang Bookings va BookingServices (Phan 3) da ton tai trong CSDL hay chua
+    const checkTables = await pool.request().query(`
+      SELECT
+        CASE WHEN OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL THEN 1 ELSE 0 END AS HasBookings,
+        CASE WHEN OBJECT_ID(N'dbo.BookingServices', N'U') IS NOT NULL THEN 1 ELSE 0 END AS HasBookingServices
+    `);
+    const flags = checkTables.recordset[0] || {};
+    const hasBookingsTable = flags.HasBookings === 1;
+    const hasBookingServicesTable = flags.HasBookingServices === 1;
+
+    let bookings = [];
+    let spendingSummary = null;
+
+    if (hasBookingsTable) {
+      const bookingResult = await pool
+        .request()
+        .input('CustomerID', sql.Int, customerId)
+        .query(`
+          SELECT
+            BookingID,
+            BookingCode,
+            CheckInDate,
+            CheckOutDate,
+            Status,
+            PaymentStatus,
+            TotalAmount,
+            Note
+          FROM dbo.Bookings
+          WHERE CustomerID = @CustomerID
+          ORDER BY CheckInDate DESC, BookingID DESC
+        `);
+      bookings = bookingResult.recordset;
+
+      const validBookings = bookings.filter((b) => b.Status !== 'Cancelled');
+      const totalSpent = validBookings.reduce((sum, b) => sum + (Number(b.TotalAmount) || 0), 0);
+
+      let totalServiceUsages = 0;
+      if (hasBookingServicesTable) {
+        const svcRes = await pool
+          .request()
+          .input('CustomerID', sql.Int, customerId)
+          .query(`
+            SELECT COUNT(bs.BookingServiceID) AS TotalServiceUsages
+            FROM dbo.BookingServices AS bs
+            INNER JOIN dbo.Bookings AS b
+              ON bs.BookingID = b.BookingID
+            WHERE b.CustomerID = @CustomerID
+              AND b.Status <> N'Cancelled'
+          `);
+        totalServiceUsages = svcRes.recordset[0] ? svcRes.recordset[0].TotalServiceUsages || 0 : 0;
+      }
+
+      spendingSummary = {
+        totalBookings: validBookings.length,
+        cancelledBookings: bookings.length - validBookings.length,
+        totalSpent,
+        totalServiceUsages,
+      };
+    }
+
+    return res.json({
+      item: customer,
+      hasBookingsTable,
+      bookings,
+      spendingSummary,
+    });
+  } catch (err) {
+    console.error('Customer detail error:', err);
+    return res.status(500).json({ error: 'Không thể tải chi tiết khách hàng.' });
+  }
+});
+
+// POST /api/customers - Them moi khach hang
+router.post('/customers', requireLogin, async (req, res) => {
+  try {
+    const validation = validateCustomerPayload(req.body || {});
+    if (validation.error) {
+      return res.status(400).json({ field: validation.field, error: validation.error });
+    }
+
+    const { fullName, phone, email, identityNumber, address } = validation.data;
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('FullName', sql.NVarChar(100), fullName)
+      .input('Phone', sql.NVarChar(20), phone)
+      .input('Email', sql.NVarChar(120), email)
+      .input('IdentityNumber', sql.NVarChar(20), identityNumber)
+      .input('Address', sql.NVarChar(255), address)
+      .query(`
+        INSERT INTO dbo.Customers (FullName, Phone, Email, IdentityNumber, Address)
+        OUTPUT
+          INSERTED.CustomerID,
+          INSERTED.FullName,
+          INSERTED.Phone,
+          INSERTED.Email,
+          INSERTED.IdentityNumber,
+          INSERTED.Address,
+          INSERTED.CreatedAt
+        VALUES (@FullName, @Phone, @Email, @IdentityNumber, @Address)
+      `);
+
+    return res.status(201).json({ item: result.recordset[0] });
+  } catch (err) {
+    return handleCustomerSqlError(res, err);
+  }
+});
+
+// PUT /api/customers/:id - Cap nhat thong tin khach hang
+router.put('/customers/:id', requireLogin, async (req, res) => {
+  try {
+    const customerId = parsePositiveInt(req.params.id);
+    if (!customerId) {
+      return res.status(400).json({ error: 'Mã khách hàng không hợp lệ.' });
+    }
+
+    const validation = validateCustomerPayload(req.body || {});
+    if (validation.error) {
+      return res.status(400).json({ field: validation.field, error: validation.error });
+    }
+
+    const { fullName, phone, email, identityNumber, address } = validation.data;
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('CustomerID', sql.Int, customerId)
+      .input('FullName', sql.NVarChar(100), fullName)
+      .input('Phone', sql.NVarChar(20), phone)
+      .input('Email', sql.NVarChar(120), email)
+      .input('IdentityNumber', sql.NVarChar(20), identityNumber)
+      .input('Address', sql.NVarChar(255), address)
+      .query(`
+        UPDATE dbo.Customers
+        SET FullName = @FullName,
+            Phone = @Phone,
+            Email = @Email,
+            IdentityNumber = @IdentityNumber,
+            Address = @Address
+        OUTPUT
+          INSERTED.CustomerID,
+          INSERTED.FullName,
+          INSERTED.Phone,
+          INSERTED.Email,
+          INSERTED.IdentityNumber,
+          INSERTED.Address,
+          INSERTED.CreatedAt
+        WHERE CustomerID = @CustomerID
+      `);
+
+    if (!result.recordset[0]) {
+      return res.status(404).json({ error: 'Không tìm thấy khách hàng cần cập nhật.' });
+    }
+
+    return res.json({ item: result.recordset[0] });
+  } catch (err) {
+    return handleCustomerSqlError(res, err);
+  }
+});
+
+// DELETE /api/customers/:id - Xoa khach hang (chan neu da co don dat phong qua loi SQL 547)
+router.delete('/customers/:id', requireLogin, async (req, res) => {
+  try {
+    const customerId = parsePositiveInt(req.params.id);
+    if (!customerId) {
+      return res.status(400).json({ error: 'Mã khách hàng không hợp lệ.' });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('CustomerID', sql.Int, customerId)
+      .query('DELETE FROM dbo.Customers WHERE CustomerID = @CustomerID');
+
+    if (result.rowsAffected[0] === 0) {
+      return res.status(404).json({ error: 'Không tìm thấy khách hàng cần xóa.' });
+    }
+
+    return res.json({ message: 'Đã xóa khách hàng thành công.' });
+  } catch (err) {
+    return handleCustomerSqlError(res, err);
+  }
+});
+
+module.exports = router;

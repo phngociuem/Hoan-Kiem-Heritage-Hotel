@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý khách hàng - Hoàn Kiếm Heritage</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+  <style>
+    /* Tinh chinh giao dien Quan ly Khach hang theo phong cach khach san 4 sao */
+    .hk-breadcrumb .breadcrumb-item a {
+      color: var(--hk-navy);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .hk-breadcrumb .breadcrumb-item a:hover {
+      color: var(--hk-gold);
+      text-decoration: underline;
+    }
+    .btn-hk-primary {
+      background-color: var(--hk-navy);
+      border-color: var(--hk-navy);
+      color: #ffffff;
+      font-weight: 500;
+    }
+    .btn-hk-primary:hover,
+    .btn-hk-primary:focus {
+      background-color: var(--hk-navy-dark);
+      border-color: var(--hk-navy-dark);
+      color: #ffffff;
+    }
+    .btn-hk-gold {
+      background-color: var(--hk-gold);
+      border-color: var(--hk-gold);
+      color: #111827;
+      font-weight: 600;
+    }
+    .btn-hk-gold:hover,
+    .btn-hk-gold:focus {
+      background-color: #b48632;
+      border-color: #b48632;
+      color: #111827;
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--hk-border);
+      border-radius: 0.75rem;
+      padding: 1rem 1.2rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      height: 100%;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+    }
+    .kpi-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 0.65rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .kpi-icon-navy { background-color: rgba(22, 42, 69, 0.1); color: var(--hk-navy); }
+    .kpi-icon-gold { background-color: rgba(198, 151, 63, 0.16); color: #9a6b16; }
+    .kpi-icon-success { background-color: rgba(25, 135, 84, 0.12); color: #198754; }
+    .kpi-icon-slate { background-color: rgba(100, 116, 139, 0.12); color: #475569; }
+    .kpi-title {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #64748b;
+    }
+    .kpi-number {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+    .kpi-note {
+      font-size: 0.74rem;
+      color: #64748b;
+      margin-top: 0.25rem;
+    }
+    .cust-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--hk-navy), #2c4c7a);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      letter-spacing: 0.3px;
+    }
+    .cust-avatar-lg {
+      width: 48px;
+      height: 48px;
+      font-size: 1rem;
+    }
+    .table-luxury thead th {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #475569;
+      background-color: #f8fafc;
+      border-bottom: 1px solid var(--hk-border);
+      white-space: nowrap;
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+    }
+    .table-luxury tbody td {
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+      border-color: #f1f5f9;
+      vertical-align: middle;
+    }
+    .table-luxury tbody tr {
+      transition: background-color 0.15s ease;
+    }
+    .address-truncate {
+      max-width: 210px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .detail-section {
+      background-color: #f8fafc;
+      border: 1px solid var(--hk-border);
+      border-radius: 0.65rem;
+      padding: 0.9rem 1rem;
+    }
+    .detail-section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--hk-navy);
+      margin-bottom: 0.65rem;
+    }
+    .pagination .page-item.active .page-link {
+      background-color: var(--hk-navy);
+      border-color: var(--hk-navy);
+    }
+    .pagination .page-link {
+      color: var(--hk-navy);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+
+    <main class="main-area">
+      <!-- PHAN HEADER -->
+      <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <nav aria-label="breadcrumb" class="hk-breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/dashboard.html">Tổng quan</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Quản lý khách hàng</li>
+            </ol>
+          </nav>
+          <h1 class="h5 fw-bold mb-0 text-dark">Quản lý khách hàng</h1>
+          <div class="small text-muted">Quản lý thông tin và lịch sử lưu trú của khách hàng</div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <a href="/services.html" class="btn btn-outline-secondary btn-sm">
+            Danh mục Dịch vụ
+          </a>
+          <button type="button" id="btnAddCustomer" class="btn btn-hk-gold btn-sm px-3">
+            + Thêm khách hàng
+          </button>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <!-- Canh bao neu API mat ket noi -->
+        <div id="apiErrorBanner" class="alert alert-danger d-none align-items-center justify-content-between gap-2 mb-4" role="alert">
+          <span id="apiErrorText">Không thể kết nối tới máy chủ.</span>
+          <button type="button" id="btnRetryLoad" class="btn btn-outline-danger btn-sm">Thử lại</button>
+        </div>
+
+        <!-- PHAN THONG KE (100% du lieu that tu SQL Server) -->
+        <section aria-label="Thống kê khách hàng" class="row g-3 mb-4">
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-start justify-content-between gap-2">
+              <div>
+                <div class="kpi-title">Tổng số khách hàng</div>
+                <div class="kpi-number mt-1" id="statTotalCustomers">--</div>
+                <div class="kpi-note">Hồ sơ trong CSDL</div>
+              </div>
+              <span class="kpi-icon kpi-icon-navy" aria-hidden="true">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-start justify-content-between gap-2">
+              <div>
+                <div class="kpi-title">Khách hàng mới (30 ngày)</div>
+                <div class="kpi-number mt-1" id="statNewCustomers">--</div>
+                <div class="kpi-note">Đăng ký trong 30 ngày qua</div>
+              </div>
+              <span class="kpi-icon kpi-icon-gold" aria-hidden="true">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="8.5" cy="7" r="4"></circle>
+                  <line x1="20" y1="8" x2="20" y2="14"></line>
+                  <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-start justify-content-between gap-2">
+              <div>
+                <div class="kpi-title">Có lịch sử đặt phòng</div>
+                <div class="kpi-number mt-1 text-success" id="statWithBookings">--</div>
+                <div class="kpi-note" id="statWithBookingsNote">Đang kiểm tra bảng Bookings...</div>
+              </div>
+              <span class="kpi-icon kpi-icon-success" aria-hidden="true">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                  <path d="m9 16 2 2 4-4"></path>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-start justify-content-between gap-2">
+              <div>
+                <div class="kpi-title">Chưa từng đặt phòng</div>
+                <div class="kpi-number mt-1 text-secondary" id="statWithoutBookings">--</div>
+                <div class="kpi-note" id="statWithoutBookingsNote">Đang kiểm tra bảng Bookings...</div>
+              </div>
+              <span class="kpi-icon kpi-icon-slate" aria-hidden="true">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- PHAN TIM KIEM VA LOC -->
+        <section class="card-panel p-3 mb-4" aria-label="Tìm kiếm và lọc khách hàng">
+          <form id="filterForm" class="row g-2 align-items-end">
+            <div class="col-lg-5 col-md-6">
+              <label for="filterKeyword" class="form-label small fw-medium mb-1">Từ khóa tìm kiếm</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white text-muted" aria-hidden="true">
+                  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  id="filterKeyword"
+                  class="form-control"
+                  placeholder="Nhập họ tên, số điện thoại hoặc số CCCD..."
+                >
+              </div>
+            </div>
+
+            <div class="col-lg-2 col-md-3 col-sm-6">
+              <label for="filterSearchField" class="form-label small fw-medium mb-1">Tìm theo</label>
+              <select id="filterSearchField" class="form-select form-select-sm">
+                <option value="all">Tên, SĐT &amp; CCCD</option>
+                <option value="name">Tên khách hàng</option>
+                <option value="phone">Số điện thoại</option>
+                <option value="cccd">Số CCCD</option>
+              </select>
+            </div>
+
+            <div class="col-lg-3 col-md-3 col-sm-6">
+              <label for="filterSort" class="form-label small fw-medium mb-1">Sắp xếp</label>
+              <select id="filterSort" class="form-select form-select-sm">
+                <option value="createdAt_desc">Mới tạo gần đây</option>
+                <option value="createdAt_asc">Ngày tạo cũ nhất</option>
+                <option value="name_asc">Họ tên (A → Z)</option>
+                <option value="name_desc">Họ tên (Z → A)</option>
+                <option value="id_asc">Mã khách hàng (tăng dần)</option>
+                <option value="id_desc">Mã khách hàng (giảm dần)</option>
+              </select>
+            </div>
+
+            <div class="col-lg-2 col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-hk-primary btn-sm flex-grow-1">Tìm kiếm</button>
+              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm">Làm mới</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- PHAN BANG DU LIEU -->
+        <section class="card-panel p-3" aria-label="Danh sách khách hàng">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="small text-muted fw-medium" id="customersCountInfo">Đang tải dữ liệu...</div>
+            <div class="d-flex align-items-center gap-2">
+              <label for="pageSizeSelect" class="small text-muted mb-0">Số dòng / trang:</label>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;">
+                <option value="5">5 / trang</option>
+                <option value="10" selected>10 / trang</option>
+                <option value="20">20 / trang</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover table-luxury mb-0">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 56px;">STT</th>
+                  <th>Mã KH</th>
+                  <th>Họ và tên</th>
+                  <th>Số điện thoại</th>
+                  <th>Email</th>
+                  <th>CCCD</th>
+                  <th>Địa chỉ</th>
+                  <th>Ngày tạo</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody">
+                <tr>
+                  <td colspan="9" class="text-center text-muted py-5">
+                    <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+                    Đang tải danh sách khách hàng...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="small text-muted" id="paginationMeta"></div>
+            <nav aria-label="Phân trang khách hàng">
+              <ul id="paginationList" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL THEM / CHINH SUA KHACH HANG -->
+  <div class="modal fade" id="customerModal" tabindex="-1" aria-labelledby="customerModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form id="customerForm" class="modal-content" novalidate>
+        <div class="modal-header border-bottom">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="customerModalTitle">Thêm khách hàng mới</h5>
+            <div class="small text-muted" id="customerModalSubtitle">Nhập thông tin định danh chính xác để tránh trùng lặp</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="customerIdInput">
+          <div id="customerFormAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="custFullNameInput" class="form-label small fw-semibold">
+                Họ và tên <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="custFullNameInput"
+                class="form-control"
+                maxlength="100"
+                required
+                placeholder="Ví dụ: Nguyễn Văn An"
+              >
+              <div class="invalid-feedback" id="errFullName"></div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="custPhoneInput" class="form-label small fw-semibold">
+                Số điện thoại <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="custPhoneInput"
+                class="form-control"
+                maxlength="10"
+                inputmode="numeric"
+                required
+                placeholder="10 số, bắt đầu bằng 0"
+              >
+              <div class="invalid-feedback" id="errPhone"></div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="custIdentityInput" class="form-label small fw-semibold">
+                Số CCCD / CMND <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="custIdentityInput"
+                class="form-control"
+                maxlength="12"
+                inputmode="numeric"
+                required
+                placeholder="Từ 9 đến 12 chữ số"
+              >
+              <div class="invalid-feedback" id="errIdentityNumber"></div>
+            </div>
+
+            <div class="col-12">
+              <label for="custEmailInput" class="form-label small fw-semibold">
+                Email <span class="text-muted fw-normal">(không bắt buộc)</span>
+              </label>
+              <input
+                type="email"
+                id="custEmailInput"
+                class="form-control"
+                maxlength="120"
+                placeholder="Ví dụ: khachhang@gmail.com"
+              >
+              <div class="invalid-feedback" id="errEmail"></div>
+            </div>
+
+            <div class="col-12">
+              <label for="custAddressInput" class="form-label small fw-semibold">Địa chỉ</label>
+              <textarea
+                id="custAddressInput"
+                class="form-control"
+                rows="2"
+                maxlength="255"
+                placeholder="Số nhà, đường, quận/huyện, tỉnh/thành phố"
+              ></textarea>
+              <div class="invalid-feedback" id="errAddress"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" id="btnSaveCustomer" class="btn btn-hk-primary btn-sm px-4">Lưu khách hàng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CHI TIET KHACH HANG VA LICH SU DAT PHONG -->
+  <div class="modal fade" id="customerDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold">Hồ sơ chi tiết khách hàng</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body" id="customerDetailBody">
+          <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+            Đang tải hồ sơ khách hàng...
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL XAC NHAN XOA KHACH HANG -->
+  <div class="modal fade" id="deleteCustomerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title h6 fw-bold text-danger">Xác nhận xóa khách hàng</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">
+            Bạn có chắc muốn xóa hồ sơ khách hàng <strong id="deleteCustomerName"></strong>?
+          </p>
+          <div class="text-muted">
+            Lưu ý: Nếu khách hàng đã phát sinh đơn đặt phòng, hệ thống sẽ từ chối xóa để bảo toàn dữ liệu hóa đơn.
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="button" id="btnConfirmDeleteCustomer" class="btn btn-danger btn-sm">Xóa khách hàng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const state = {
+      user: null,
+      customers: [],
+      page: 1,
+      pageSize: 10,
+      total: 0,
+      totalPages: 1,
+      deletingCustomer: null,
+    };
+
+    let customerModal;
+    let customerDetailModal;
+    let deleteCustomerModal;
+
+    function getInitials(fullName) {
+      const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return 'KH';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function formatDateTimeVN(value) {
+      if (!value) return '-';
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return String(value);
+      return d.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function formatDateVN(value) {
+      if (!value) return '-';
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return String(value);
+      return d.toLocaleDateString('vi-VN');
+    }
+
+    function getBookingStatusBadge(status) {
+      switch (status) {
+        case 'Confirmed':
+          return '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Đã xác nhận</span>';
+        case 'CheckedIn':
+          return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Đang lưu trú</span>';
+        case 'CheckedOut':
+          return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đã trả phòng</span>';
+        case 'Cancelled':
+          return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Đã hủy</span>';
+        default:
+          return `<span class="badge bg-secondary-subtle text-secondary">${escapeHtml(status || '-')}</span>`;
+      }
+    }
+
+    function setTableLoading() {
+      const tbody = document.getElementById('customersTableBody');
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+            Đang tải dữ liệu khách hàng...
+          </td>
+        </tr>
+      `;
+    }
+
+    function showApiErrorBanner(message) {
+      const banner = document.getElementById('apiErrorBanner');
+      document.getElementById('apiErrorText').textContent = message;
+      banner.classList.remove('d-none');
+      banner.classList.add('d-flex');
+    }
+
+    function hideApiErrorBanner() {
+      const banner = document.getElementById('apiErrorBanner');
+      banner.classList.add('d-none');
+      banner.classList.remove('d-flex');
+    }
+
+    function renderSummaryCards(summary) {
+      if (!summary) return;
+      document.getElementById('statTotalCustomers').textContent = summary.totalCustomers ?? 0;
+      document.getElementById('statNewCustomers').textContent = summary.newCustomers30d ?? 0;
+
+      const withEl = document.getElementById('statWithBookings');
+      const withoutEl = document.getElementById('statWithoutBookings');
+      const withNote = document.getElementById('statWithBookingsNote');
+      const withoutNote = document.getElementById('statWithoutBookingsNote');
+
+      if (summary.hasBookingsTable) {
+        withEl.textContent = summary.withBookingsCount ?? 0;
+        withoutEl.textContent = summary.withoutBookingsCount ?? 0;
+        withNote.textContent = 'Không tính đơn đã hủy';
+        withoutNote.textContent = 'Khách chưa từng đặt (Q10)';
+      } else {
+        withEl.textContent = '—';
+        withoutEl.textContent = '—';
+        withNote.textContent = 'Chờ bảng Bookings (Phần 3)';
+        withoutNote.textContent = 'Chờ bảng Bookings (Phần 3)';
+      }
+    }
+
+    function renderPagination() {
+      const ul = document.getElementById('paginationList');
+      const items = [];
+      items.push(`
+        <li class="page-item ${state.page <= 1 ? 'disabled' : ''}">
+          <button type="button" class="page-link" data-page="${state.page - 1}">Trước</button>
+        </li>
+      `);
+
+      for (let p = 1; p <= state.totalPages; p += 1) {
+        items.push(`
+          <li class="page-item ${p === state.page ? 'active' : ''}">
+            <button type="button" class="page-link" data-page="${p}">${p}</button>
+          </li>
+        `);
+      }
+
+      items.push(`
+        <li class="page-item ${state.page >= state.totalPages ? 'disabled' : ''}">
+          <button type="button" class="page-link" data-page="${state.page + 1}">Sau</button>
+        </li>
+      `);
+
+      ul.innerHTML = items.join('');
+
+      const startIdx = state.total === 0 ? 0 : (state.page - 1) * state.pageSize + 1;
+      const endIdx = Math.min(state.page * state.pageSize, state.total);
+      document.getElementById('paginationMeta').textContent =
+        state.total === 0
+          ? 'Không có bản ghi hiển thị'
+          : `Hiển thị ${startIdx}–${endIdx} trong tổng số ${state.total} khách hàng`;
+    }
+
+    function renderCustomersTable() {
+      const tbody = document.getElementById('customersTableBody');
+      document.getElementById('customersCountInfo').textContent =
+        `Tổng kết quả: ${state.total} khách hàng (Trang ${state.page}/${state.totalPages})`;
+
+      if (state.customers.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center py-5">
+              <div class="text-muted mb-2">Không tìm thấy khách hàng nào khớp điều kiện tìm kiếm.</div>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnEmptyReset">Xóa bộ lọc</button>
+            </td>
+          </tr>
+        `;
+        const emptyReset = document.getElementById('btnEmptyReset');
+        if (emptyReset) {
+          emptyReset.addEventListener('click', () => {
+            document.getElementById('btnResetFilters').click();
+          });
+        }
+        return;
+      }
+
+      const startOffset = (state.page - 1) * state.pageSize;
+      tbody.innerHTML = state.customers
+        .map((c, index) => {
+          const stt = startOffset + index + 1;
+          const initials = getInitials(c.FullName);
+          const emailHtml = c.Email
+            ? `<span class="small">${escapeHtml(c.Email)}</span>`
+            : '<span class="small text-muted fst-italic">Chưa cung cấp</span>';
+          const addressText = c.Address || '';
+          const addressHtml = addressText
+            ? `<div class="small text-muted address-truncate" title="${escapeHtml(addressText)}">${escapeHtml(addressText)}</div>`
+            : '<span class="small text-muted fst-italic">-</span>';
+
+          return `
+            <tr>
+              <td class="text-center text-muted small">${stt}</td>
+              <td class="fw-semibold text-nowrap">#${escapeHtml(c.CustomerID)}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="cust-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+                  <span class="fw-semibold text-dark text-nowrap">${escapeHtml(c.FullName)}</span>
+                </div>
+              </td>
+              <td class="text-nowrap">${escapeHtml(c.Phone)}</td>
+              <td>${emailHtml}</td>
+              <td><code>${escapeHtml(c.IdentityNumber)}</code></td>
+              <td>${addressHtml}</td>
+              <td class="small text-muted text-nowrap">${escapeHtml(formatDateTimeVN(c.CreatedAt))}</td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-outline-secondary btn-sm btn-detail-cust" data-id="${escapeHtml(c.CustomerID)}">
+                  Chi tiết
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm btn-edit-cust" data-id="${escapeHtml(c.CustomerID)}">
+                  Sửa
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm btn-del-cust" data-id="${escapeHtml(c.CustomerID)}">
+                  Xóa
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadCustomers() {
+      hideApiErrorBanner();
+      setTableLoading();
+
+      const params = new URLSearchParams();
+      const q = document.getElementById('filterKeyword').value.trim();
+      const searchField = document.getElementById('filterSearchField').value;
+      const sort = document.getElementById('filterSort').value;
+
+      if (q) {
+        params.set('q', q);
+        params.set('searchField', searchField);
+      }
+      params.set('sort', sort);
+      params.set('page', String(state.page));
+      params.set('pageSize', String(state.pageSize));
+
+      try {
+        const data = await apiFetch(`/api/customers?${params.toString()}`);
+        state.customers = data.items || [];
+        state.total = data.total || 0;
+        state.page = data.page || 1;
+        state.totalPages = data.totalPages || 1;
+
+        renderSummaryCards(data.summary);
+
+        if (state.page > state.totalPages && state.totalPages >= 1) {
+          state.page = state.totalPages;
+          return loadCustomers();
+        }
+
+        renderCustomersTable();
+        renderPagination();
+      } catch (err) {
+        showApiErrorBanner(err.message || 'Không thể tải danh sách khách hàng từ máy chủ.');
+        document.getElementById('customersTableBody').innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center text-danger py-4">
+              Lỗi tải dữ liệu: ${escapeHtml(err.message || 'Không kết nối được API')}
+            </td>
+          </tr>
+        `;
+        showToast(err.message || 'Không thể tải danh sách khách hàng.', 'danger');
+      }
+    }
+
+    // Xoa trang thai loi tai tung truong nhap lieu
+    const FIELD_MAP = {
+      fullName: { inputId: 'custFullNameInput', errId: 'errFullName' },
+      phone: { inputId: 'custPhoneInput', errId: 'errPhone' },
+      identityNumber: { inputId: 'custIdentityInput', errId: 'errIdentityNumber' },
+      email: { inputId: 'custEmailInput', errId: 'errEmail' },
+      address: { inputId: 'custAddressInput', errId: 'errAddress' },
+    };
+
+    function clearFormErrors() {
+      document.getElementById('customerFormAlert').classList.add('d-none');
+      Object.values(FIELD_MAP).forEach(({ inputId, errId }) => {
+        document.getElementById(inputId).classList.remove('is-invalid');
+        document.getElementById(errId).textContent = '';
+      });
+    }
+
+    function setFieldError(fieldKey, message) {
+      const target = FIELD_MAP[fieldKey];
+      if (!target) return false;
+      const inputEl = document.getElementById(target.inputId);
+      const errEl = document.getElementById(target.errId);
+      inputEl.classList.add('is-invalid');
+      errEl.textContent = message;
+      inputEl.focus();
+      return true;
+    }
+
+    function validateCustomerFormClient(payload) {
+      let valid = true;
+
+      if (!payload.fullName || payload.fullName.length > 100) {
+        setFieldError('fullName', 'Vui lòng nhập họ và tên khách hàng (1–100 ký tự).');
+        valid = false;
+      }
+      if (!/^0\d{9}$/.test(payload.phone)) {
+        setFieldError('phone', 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng 0.');
+        valid = false;
+      }
+      if (!/^\d{9,12}$/.test(payload.identityNumber)) {
+        setFieldError('identityNumber', 'Số CCCD phải gồm từ 9 đến 12 chữ số.');
+        valid = false;
+      }
+      if (payload.email && (payload.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email))) {
+        setFieldError('email', 'Địa chỉ Email không đúng định dạng (ví dụ: ten@gmail.com).');
+        valid = false;
+      }
+      if (payload.address.length > 255) {
+        setFieldError('address', 'Địa chỉ không được vượt quá 255 ký tự.');
+        valid = false;
+      }
+
+      return valid;
+    }
+
+    function openCustomerModal(customer = null) {
+      clearFormErrors();
+
+      if (customer) {
+        document.getElementById('customerModalTitle').textContent = `Chỉnh sửa khách hàng #${customer.CustomerID}`;
+        document.getElementById('customerModalSubtitle').textContent = 'Cập nhật hồ sơ thông tin và liên hệ của khách hàng';
+        document.getElementById('btnSaveCustomer').textContent = 'Cập nhật';
+        document.getElementById('customerIdInput').value = customer.CustomerID;
+        document.getElementById('custFullNameInput').value = customer.FullName || '';
+        document.getElementById('custPhoneInput').value = customer.Phone || '';
+        document.getElementById('custIdentityInput').value = customer.IdentityNumber || '';
+        document.getElementById('custEmailInput').value = customer.Email || '';
+        document.getElementById('custAddressInput').value = customer.Address || '';
+      } else {
+        document.getElementById('customerModalTitle').textContent = 'Thêm khách hàng mới';
+        document.getElementById('customerModalSubtitle').textContent = 'Nhập thông tin định danh chính xác để tránh trùng lặp';
+        document.getElementById('btnSaveCustomer').textContent = 'Lưu khách hàng';
+        document.getElementById('customerIdInput').value = '';
+        document.getElementById('custFullNameInput').value = '';
+        document.getElementById('custPhoneInput').value = '';
+        document.getElementById('custIdentityInput').value = '';
+        document.getElementById('custEmailInput').value = '';
+        document.getElementById('custAddressInput').value = '';
+      }
+
+      customerModal.show();
+    }
+
+    async function openCustomerDetailModal(customerId) {
+      const bodyEl = document.getElementById('customerDetailBody');
+      bodyEl.innerHTML = `
+        <div class="text-center text-muted py-5">
+          <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+          Đang tải hồ sơ chi tiết...
+        </div>
+      `;
+      customerDetailModal.show();
+
+      try {
+        const data = await apiFetch(`/api/customers/${customerId}`);
+        const c = data.item;
+        const bookings = data.bookings || [];
+        const spending = data.spendingSummary;
+
+        // Khu vuc Tong quan chi tieu
+        let spendingHtml = '';
+        if (!data.hasBookingsTable || !spending) {
+          spendingHtml = `
+            <div class="text-muted small">
+              Chưa phát sinh giao dịch — bảng dữ liệu đơn đặt phòng (<code>Bookings</code>) chưa được khởi tạo trong hệ thống.
+            </div>
+          `;
+        } else {
+          spendingHtml = `
+            <div class="row g-2">
+              <div class="col-4">
+                <div class="bg-white border rounded p-2 text-center">
+                  <div class="small text-muted">Đơn hợp lệ</div>
+                  <div class="fw-bold fs-6 text-dark">${escapeHtml(spending.totalBookings)}</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="bg-white border rounded p-2 text-center">
+                  <div class="small text-muted">Lượt dịch vụ</div>
+                  <div class="fw-bold fs-6 text-dark">${escapeHtml(spending.totalServiceUsages)}</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="bg-white border rounded p-2 text-center">
+                  <div class="small text-muted">Tổng chi tiêu</div>
+                  <div class="fw-bold fs-6 text-success">${escapeHtml(formatVND(spending.totalSpent))}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // Khu vuc Lich su dat phong
+        let historyHtml = '';
+        if (!data.hasBookingsTable) {
+          historyHtml = `
+            <div class="text-muted small py-2">
+              Chưa phát sinh giao dịch đặt phòng (bảng <code>Bookings</code> của Phần 3 chưa được tạo).
+            </div>
+          `;
+        } else if (bookings.length === 0) {
+          historyHtml = `
+            <div class="text-muted small py-2">
+              Khách hàng này chưa phát sinh giao dịch đặt phòng nào.
+            </div>
+          `;
+        } else {
+          const rowsHtml = bookings
+            .map(
+              (b) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(b.BookingCode)}</td>
+                <td>${escapeHtml(formatDateVN(b.CheckInDate))}</td>
+                <td>${escapeHtml(formatDateVN(b.CheckOutDate))}</td>
+                <td>${getBookingStatusBadge(b.Status)}</td>
+                <td class="small">${escapeHtml(b.PaymentStatus || '-')}</td>
+                <td class="text-end fw-semibold">${escapeHtml(formatVND(b.TotalAmount))}</td>
+              </tr>
+            `
+            )
+            .join('');
+
+          historyHtml = `
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered bg-white align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Mã đơn</th>
+                    <th>Ngày nhận</th>
+                    <th>Ngày trả</th>
+                    <th>Trạng thái</th>
+                    <th>Thanh toán</th>
+                    <th class="text-end">Tổng tiền</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        bodyEl.innerHTML = `
+          <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+            <span class="cust-avatar cust-avatar-lg" aria-hidden="true">${escapeHtml(getInitials(c.FullName))}</span>
+            <div>
+              <h6 class="fw-bold mb-0">${escapeHtml(c.FullName)}</h6>
+              <div class="small text-muted">Mã khách hàng: <strong>#${escapeHtml(c.CustomerID)}</strong></div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="detail-section h-100">
+                <div class="detail-section-title">Thông tin cá nhân</div>
+                <div class="small mb-1"><strong>Họ và tên:</strong> ${escapeHtml(c.FullName)}</div>
+                <div class="small mb-1"><strong>Số CCCD:</strong> <code>${escapeHtml(c.IdentityNumber)}</code></div>
+                <div class="small"><strong>Ngày tạo hồ sơ:</strong> ${escapeHtml(formatDateTimeVN(c.CreatedAt))}</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="detail-section h-100">
+                <div class="detail-section-title">Thông tin liên hệ</div>
+                <div class="small mb-1"><strong>Số điện thoại:</strong> ${escapeHtml(c.Phone)}</div>
+                <div class="small mb-1"><strong>Email:</strong> ${escapeHtml(c.Email || 'Chưa cung cấp')}</div>
+                <div class="small"><strong>Địa chỉ:</strong> ${escapeHtml(c.Address || 'Chưa cung cấp')}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section mb-3">
+            <div class="detail-section-title">Tổng quan chi tiêu</div>
+            ${spendingHtml}
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-title">Lịch sử đặt phòng (${bookings.length} đơn)</div>
+            ${historyHtml}
+          </div>
+        `;
+      } catch (err) {
+        bodyEl.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      customerModal = new bootstrap.Modal(document.getElementById('customerModal'));
+      customerDetailModal = new bootstrap.Modal(document.getElementById('customerDetailModal'));
+      deleteCustomerModal = new bootstrap.Modal(document.getElementById('deleteCustomerModal'));
+
+      // Xoa loi field ngay khi nguoi dung nhap sua
+      Object.values(FIELD_MAP).forEach(({ inputId, errId }) => {
+        document.getElementById(inputId).addEventListener('input', () => {
+          document.getElementById(inputId).classList.remove('is-invalid');
+          document.getElementById(errId).textContent = '';
+        });
+      });
+
+      try {
+        state.user = await initLayout('customers');
+        await loadCustomers();
+      } catch (err) {
+        showToast(err.message || 'Không thể khởi tạo trang khách hàng.', 'danger');
+      }
+
+      document.getElementById('btnRetryLoad').addEventListener('click', loadCustomers);
+
+      document.getElementById('filterForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        state.page = 1;
+        await loadCustomers();
+      });
+
+      document.getElementById('btnResetFilters').addEventListener('click', async () => {
+        document.getElementById('filterKeyword').value = '';
+        document.getElementById('filterSearchField').value = 'all';
+        document.getElementById('filterSort').value = 'createdAt_desc';
+        state.page = 1;
+        await loadCustomers();
+      });
+
+      document.getElementById('pageSizeSelect').addEventListener('change', async (e) => {
+        state.pageSize = Number(e.target.value) || 10;
+        state.page = 1;
+        await loadCustomers();
+      });
+
+      document.getElementById('paginationList').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-page]');
+        if (!btn) return;
+        const targetPage = Number(btn.dataset.page);
+        if (targetPage >= 1 && targetPage <= state.totalPages && targetPage !== state.page) {
+          state.page = targetPage;
+          await loadCustomers();
+        }
+      });
+
+      document.getElementById('btnAddCustomer').addEventListener('click', () => openCustomerModal(null));
+
+      document.getElementById('customersTableBody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-id]');
+        if (!btn) return;
+
+        const customerId = Number(btn.dataset.id);
+        const customer = state.customers.find((c) => c.CustomerID === customerId);
+        if (!customer) return;
+
+        if (btn.classList.contains('btn-detail-cust')) {
+          await openCustomerDetailModal(customer.CustomerID);
+        } else if (btn.classList.contains('btn-edit-cust')) {
+          openCustomerModal(customer);
+        } else if (btn.classList.contains('btn-del-cust')) {
+          state.deletingCustomer = customer;
+          document.getElementById('deleteCustomerName').textContent = `${customer.FullName} (${customer.Phone})`;
+          deleteCustomerModal.show();
+        }
+      });
+
+      document.getElementById('btnConfirmDeleteCustomer').addEventListener('click', async () => {
+        const target = state.deletingCustomer;
+        if (!target) return;
+
+        const btnConfirm = document.getElementById('btnConfirmDeleteCustomer');
+        btnConfirm.disabled = true;
+
+        try {
+          await apiFetch(`/api/customers/${target.CustomerID}`, { method: 'DELETE' });
+          deleteCustomerModal.hide();
+          showToast(`Đã xóa khách hàng "${target.FullName}".`);
+          await loadCustomers();
+        } catch (err) {
+          deleteCustomerModal.hide();
+          showToast(err.message || 'Không thể xóa khách hàng.', 'danger');
+        } finally {
+          btnConfirm.disabled = false;
+          state.deletingCustomer = null;
+        }
+      });
+
+      document.getElementById('customerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearFormErrors();
+
+        const customerId = document.getElementById('customerIdInput').value;
+        const payload = {
+          fullName: document.getElementById('custFullNameInput').value.trim(),
+          phone: document.getElementById('custPhoneInput').value.trim(),
+          identityNumber: document.getElementById('custIdentityInput').value.trim(),
+          email: document.getElementById('custEmailInput').value.trim(),
+          address: document.getElementById('custAddressInput').value.trim(),
+        };
+
+        if (!validateCustomerFormClient(payload)) {
+          return;
+        }
+
+        const btnSave = document.getElementById('btnSaveCustomer');
+        btnSave.disabled = true;
+
+        try {
+          if (customerId) {
+            await apiFetch(`/api/customers/${customerId}`, {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            showToast(`Đã cập nhật khách hàng "${payload.fullName}".`);
+          } else {
+            await apiFetch('/api/customers', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            showToast(`Đã thêm khách hàng "${payload.fullName}".`);
+          }
+          customerModal.hide();
+          await loadCustomers();
+        } catch (err) {
+          const alertBox = document.getElementById('customerFormAlert');
+          alertBox.textContent = err.message || 'Không thể lưu thông tin khách hàng.';
+          alertBox.classList.remove('d-none');
+
+          // Neu server tra ve ten truong bi loi / trung lap (400 / 409), hien loi ngay tai truong do
+          if (err.data && err.data.field) {
+            setFieldError(err.data.field, err.message);
+          }
+          showToast(err.message || 'Thao tác thất bại.', 'danger');
+        } finally {
+          btnSave.disabled = false;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
