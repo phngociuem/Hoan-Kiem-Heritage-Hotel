@@ -21,9 +21,8 @@ GROUP BY rt.RoomTypeID, rt.TypeName
 ORDER BY rt.TypeName ASC;
 GO
 
--- Q03 (mo comment chay sau khi co bang BookingRooms va Bookings cua Nguyen Tien Anh - 24080377):
+-- Q03 (chay sau khi da chay 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):
 -- Dem so don dat hop le (bo don da huy) theo tung phong
-/*
 SELECT
     r.RoomID,
     r.RoomNumber,
@@ -41,12 +40,10 @@ LEFT JOIN dbo.Bookings AS b
 GROUP BY r.RoomID, r.RoomNumber, r.Floor, rt.TypeName
 ORDER BY BookingCount DESC, r.RoomNumber ASC;
 GO
-*/
 
--- Q11 (mo comment chay sau khi co bang BookingRooms va Bookings cua Nguyen Tien Anh - 24080377):
+-- Q11 (chay sau khi da chay 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):
 -- Tim cac phong chua co don dat nao (hoac chi tung co don Cancelled)
 -- Mau phong 404 va 405 khong duoc gan don nao de kiem tra truy van nay.
-/*
 SELECT
     r.RoomID,
     r.RoomNumber,
@@ -57,12 +54,14 @@ SELECT
 FROM dbo.Rooms AS r
 INNER JOIN dbo.RoomTypes AS rt
     ON r.RoomTypeID = rt.RoomTypeID
-LEFT JOIN dbo.BookingRooms AS br
-    ON r.RoomID = br.RoomID
-LEFT JOIN dbo.Bookings AS b
-    ON br.BookingID = b.BookingID
-    AND b.Status <> N'Cancelled'
-WHERE b.BookingID IS NULL
+LEFT JOIN (
+    SELECT DISTINCT br.RoomID
+    FROM dbo.BookingRooms AS br
+    INNER JOIN dbo.Bookings AS b
+        ON br.BookingID = b.BookingID
+    WHERE b.Status <> N'Cancelled'
+) AS ab
+    ON r.RoomID = ab.RoomID
+WHERE ab.RoomID IS NULL
 ORDER BY r.RoomNumber ASC;
 GO
-*/

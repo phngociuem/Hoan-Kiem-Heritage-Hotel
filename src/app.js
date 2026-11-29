@@ -46,8 +46,12 @@ app.use('/api/auth', authRoutes);
 app.use('/api', roomRoutes);
 
 // Diem ghep routes cho cac thanh vien tiep theo:
-// Phan 2 (Ngo Hai Dang - 24080381): app.use('/api', require('./routes/customers')); app.use('/api', require('./routes/services'));
-// Phan 3 (Nguyen Tien Anh - 24080377): app.use('/api', require('./routes/bookings')); app.use('/api', require('./routes/search'));
+// Phan 2 (Ngo Hai Dang - 24080381): Customers & Services
+app.use('/api', require('./routes/customers'));
+app.use('/api', require('./routes/services'));
+// Phan 3 (Nguyen Tien Anh - 24080377): Bookings & Available Room Search
+app.use('/api', require('./routes/bookings'));
+app.use('/api', require('./routes/search'));
 // Phan 4 (Quach Le Viet Bach - 24080426): app.use('/api', require('./routes/reports')); app.use('/api', require('./routes/backup'));
 
 app.get('/', (req, res) => {

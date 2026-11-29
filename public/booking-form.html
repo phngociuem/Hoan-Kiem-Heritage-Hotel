@@ -14,6 +14,13 @@
     <main class="main-area">
       <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div>
+          <nav aria-label="breadcrumb" class="hk-breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/dashboard.html">Tổng quan</a></li>
+              <li class="breadcrumb-item"><a href="/bookings.html">Đặt phòng và Check-in</a></li>
+              <li class="breadcrumb-item active" aria-current="page" id="breadcrumbAction">Tạo đơn đặt phòng</li>
+            </ol>
+          </nav>
           <h1 class="h5 fw-bold mb-0" id="pageTitle">Tạo đơn đặt phòng</h1>
           <div class="small text-muted" id="pageSubtitle">Một đơn có thể gồm nhiều phòng và nhiều dịch vụ</div>
         </div>
@@ -59,7 +66,7 @@
                 <button type="button" id="btnAddRoom" class="btn btn-outline-primary btn-sm edit-only">+ Thêm phòng</button>
               </div>
               <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table table-luxury align-middle mb-0">
                   <thead class="table-light">
                     <tr>
                       <th style="min-width: 320px;">Phòng</th>
@@ -81,7 +88,7 @@
                 <button type="button" id="btnAddService" class="btn btn-outline-primary btn-sm edit-only">+ Thêm dịch vụ</button>
               </div>
               <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table table-luxury align-middle mb-0">
                   <thead class="table-light">
                     <tr>
                       <th style="min-width: 260px;">Dịch vụ</th>
@@ -113,7 +120,7 @@
                 <div class="h4 fw-bold mb-0" id="sumTotal">0 ₫</div>
               </div>
               <div class="col-6 col-md-3 text-end">
-                <button type="submit" id="btnSave" class="btn btn-primary edit-only" disabled>Lưu đơn</button>
+                <button type="submit" id="btnSave" class="btn btn-hk-gold px-4 edit-only" disabled>Lưu đơn</button>
               </div>
             </div>
           </div>
@@ -414,6 +421,7 @@
       $('checkOutInput').value = b.CheckOutDate;
       $('noteInput').value = b.Note || '';
 
+      $('breadcrumbAction').textContent = `${state.readOnly ? 'Xem' : 'Sửa'} đơn ${b.BookingCode}`;
       $('pageTitle').textContent = `${state.readOnly ? 'Xem' : 'Sửa'} đơn ${b.BookingCode}`;
       $('pageSubtitle').textContent = `Người tạo: ${b.CreatedByName}`;
 

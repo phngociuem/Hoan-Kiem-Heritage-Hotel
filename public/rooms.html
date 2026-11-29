@@ -14,6 +14,12 @@
     <main class="main-area">
       <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div>
+          <nav aria-label="breadcrumb" class="hk-breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/dashboard.html">Tổng quan</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Quản lý phòng</li>
+            </ol>
+          </nav>
           <h1 class="h5 fw-bold mb-0">Quản lý phòng và hạng phòng</h1>
           <div class="small text-muted">Tra cứu, lọc và cập nhật danh sách phòng</div>
         </div>
@@ -21,7 +27,7 @@
           <button type="button" id="btnOpenRoomTypesModal" class="btn btn-outline-secondary btn-sm admin-only">
             Quản lý Hạng phòng
           </button>
-          <button type="button" id="btnAddRoom" class="btn btn-primary btn-sm admin-only">
+          <button type="button" id="btnAddRoom" class="btn btn-hk-gold btn-sm px-3 admin-only">
             + Thêm phòng mới
           </button>
         </div>
@@ -53,13 +59,7 @@
             </div>
             <div class="col-md-1">
               <label for="filterFloor" class="form-label small fw-medium mb-1">Tầng</label>
-              <select id="filterFloor" class="form-select form-select-sm">
-                <option value="">Tất cả</option>
-                <option value="1">Tầng 1</option>
-                <option value="2">Tầng 2</option>
-                <option value="3">Tầng 3</option>
-                <option value="4">Tầng 4</option>
-              </select>
+              <input type="number" id="filterFloor" class="form-control form-control-sm" min="1" max="50" placeholder="Tất cả">
             </div>
             <div class="col-md-2">
               <label for="filterSort" class="form-label small fw-medium mb-1">Sắp xếp</label>
@@ -95,7 +95,7 @@
           </div>
 
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover table-luxury align-middle mb-0">
               <thead class="table-light">
                 <tr>
                   <th>Số phòng</th>
@@ -221,7 +221,7 @@
               </div>
               <div class="col-md-3">
                 <label for="rtPriceInput" class="form-label small fw-medium mb-1">Giá / đêm (VNĐ) *</label>
-                <input type="number" id="rtPriceInput" class="form-control form-control-sm" min="1000" step="1000" required>
+                <input type="number" id="rtPriceInput" class="form-control form-control-sm" min="1000" max="9999999999.99" step="1000" required>
               </div>
               <div class="col-md-2">
                 <label for="rtGuestsInput" class="form-label small fw-medium mb-1">Tối đa khách *</label>
@@ -636,8 +636,8 @@
           errBox.classList.remove('d-none');
           return;
         }
-        if (!Number.isFinite(payload.basePrice) || payload.basePrice <= 0) {
-          errBox.textContent = 'Giá cơ bản phải lớn hơn 0.';
+        if (!Number.isFinite(payload.basePrice) || payload.basePrice <= 0 || payload.basePrice > 9999999999.99) {
+          errBox.textContent = 'Giá cơ bản phải lớn hơn 0 và không vượt quá 9.999.999.999,99 VNĐ.';
           errBox.classList.remove('d-none');
           return;
         }

@@ -5,6 +5,8 @@ const { requireLogin, requireAdmin } = require('../middleware/auth');
 const router = express.Router();
 
 const ROOM_STATUSES = ['Available', 'Occupied', 'Cleaning', 'Maintenance'];
+const MAX_SQL_INT = 2147483647;
+const MAX_BASE_PRICE = 9999999999.99;
 
 const ALLOWED_ROOM_SORTS = {
   roomNumber_asc: 'r.RoomNumber ASC, r.RoomID ASC',
@@ -18,7 +20,11 @@ const ALLOWED_ROOM_SORTS = {
 
 function parsePositiveInt(value) {
   const num = Number(value);
-  return Number.isInteger(num) && num > 0 ? num : null;
+  return Number.isInteger(num) && num > 0 && num <= MAX_SQL_INT ? num : null;
+}
+
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_\[]/g, '\\$&');
 }
 
 function handleSqlError(res, err, duplicateMsg, fkMsg) {
@@ -84,8 +90,8 @@ router.get('/dashboard/summary', requireLogin, async (req, res) => {
     if (flags.HasBookings === 1) {
       const bookingResult = await pool.request().query(`
         SELECT
-          SUM(CASE WHEN Status = N'Confirmed' THEN 1 ELSE 0 END) AS ConfirmedCount,
-          SUM(CASE WHEN Status = N'CheckedIn' THEN 1 ELSE 0 END) AS CheckedInCount
+          ISNULL(SUM(CASE WHEN Status = N'Confirmed' THEN 1 ELSE 0 END), 0) AS ConfirmedCount,
+          ISNULL(SUM(CASE WHEN Status = N'CheckedIn' THEN 1 ELSE 0 END), 0) AS CheckedInCount
         FROM dbo.Bookings
       `);
       bookingsSummary = bookingResult.recordset[0];
@@ -137,14 +143,17 @@ router.post('/room-types', requireLogin, requireAdmin, async (req, res) => {
   try {
     const typeName = typeof req.body.typeName === 'string' ? req.body.typeName.trim() : '';
     const basePrice = Number(req.body.basePrice);
+    const roundedBasePrice = Math.round(basePrice * 100) / 100;
     const maxGuests = parsePositiveInt(req.body.maxGuests);
     const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
 
     if (!typeName || typeName.length > 60) {
       return res.status(400).json({ error: 'Tên hạng phòng phải từ 1 đến 60 ký tự.' });
     }
-    if (!Number.isFinite(basePrice) || basePrice <= 0) {
-      return res.status(400).json({ error: 'Giá cơ bản mỗi đêm phải lớn hơn 0.' });
+    if (!Number.isFinite(basePrice) || roundedBasePrice <= 0 || roundedBasePrice > MAX_BASE_PRICE) {
+      return res.status(400).json({
+        error: 'Giá cơ bản mỗi đêm phải lớn hơn 0 và không vượt quá 9.999.999.999,99 VNĐ.',
+      });
     }
     if (!maxGuests || maxGuests > 20) {
       return res.status(400).json({ error: 'Số khách tối đa phải là số nguyên từ 1 đến 20.' });
@@ -157,7 +166,7 @@ router.post('/room-types', requireLogin, requireAdmin, async (req, res) => {
     const result = await pool
       .request()
       .input('TypeName', sql.NVarChar(60), typeName)
-      .input('BasePrice', sql.Decimal(12, 2), basePrice)
+      .input('BasePrice', sql.Decimal(12, 2), roundedBasePrice)
       .input('MaxGuests', sql.Int, maxGuests)
       .input('Description', sql.NVarChar(255), description || null)
       .query(`
@@ -186,14 +195,17 @@ router.put('/room-types/:id', requireLogin, requireAdmin, async (req, res) => {
 
     const typeName = typeof req.body.typeName === 'string' ? req.body.typeName.trim() : '';
     const basePrice = Number(req.body.basePrice);
+    const roundedBasePrice = Math.round(basePrice * 100) / 100;
     const maxGuests = parsePositiveInt(req.body.maxGuests);
     const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
 
     if (!typeName || typeName.length > 60) {
       return res.status(400).json({ error: 'Tên hạng phòng phải từ 1 đến 60 ký tự.' });
     }
-    if (!Number.isFinite(basePrice) || basePrice <= 0) {
-      return res.status(400).json({ error: 'Giá cơ bản mỗi đêm phải lớn hơn 0.' });
+    if (!Number.isFinite(basePrice) || roundedBasePrice <= 0 || roundedBasePrice > MAX_BASE_PRICE) {
+      return res.status(400).json({
+        error: 'Giá cơ bản mỗi đêm phải lớn hơn 0 và không vượt quá 9.999.999.999,99 VNĐ.',
+      });
     }
     if (!maxGuests || maxGuests > 20) {
       return res.status(400).json({ error: 'Số khách tối đa phải là số nguyên từ 1 đến 20.' });
@@ -207,7 +219,7 @@ router.put('/room-types/:id', requireLogin, requireAdmin, async (req, res) => {
       .request()
       .input('RoomTypeID', sql.Int, roomTypeId)
       .input('TypeName', sql.NVarChar(60), typeName)
-      .input('BasePrice', sql.Decimal(12, 2), basePrice)
+      .input('BasePrice', sql.Decimal(12, 2), roundedBasePrice)
       .input('MaxGuests', sql.Int, maxGuests)
       .input('Description', sql.NVarChar(255), description || null)
       .query(`
@@ -287,7 +299,6 @@ router.get('/rooms', requireLogin, async (req, res) => {
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
     const pageSize = Math.min(rawPageSize, 50);
-    const offset = (page - 1) * pageSize;
 
     const conditions = ['1 = 1'];
     const pool = await getPool();
@@ -295,10 +306,10 @@ router.get('/rooms', requireLogin, async (req, res) => {
     const listReq = pool.request();
 
     if (keyword) {
-      const likeValue = `%${keyword}%`;
-      conditions.push('(r.RoomNumber LIKE @Keyword OR rt.TypeName LIKE @Keyword OR ISNULL(r.Note, N\'\') LIKE @Keyword)');
-      countReq.input('Keyword', sql.NVarChar(100), likeValue);
-      listReq.input('Keyword', sql.NVarChar(100), likeValue);
+      const likeValue = `%${escapeLikePattern(keyword.slice(0, 100))}%`;
+      conditions.push("(r.RoomNumber LIKE @Keyword ESCAPE '\\' OR rt.TypeName LIKE @Keyword ESCAPE '\\' OR ISNULL(r.Note, N'') LIKE @Keyword ESCAPE '\\')");
+      countReq.input('Keyword', sql.NVarChar(255), likeValue);
+      listReq.input('Keyword', sql.NVarChar(255), likeValue);
     }
 
     if (roomTypeId) {
@@ -331,6 +342,8 @@ router.get('/rooms', requireLogin, async (req, res) => {
 
     const total = countResult.recordset[0] ? countResult.recordset[0].Total : 0;
     const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+    const safePage = Math.min(page, totalPages);
+    const offset = (safePage - 1) * pageSize;
 
     listReq.input('Offset', sql.Int, offset);
     listReq.input('PageSize', sql.Int, pageSize);
@@ -358,7 +371,7 @@ router.get('/rooms', requireLogin, async (req, res) => {
     return res.json({
       items: listResult.recordset,
       total,
-      page,
+      page: safePage,
       pageSize,
       totalPages,
     });

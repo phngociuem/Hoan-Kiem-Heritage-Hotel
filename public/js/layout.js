@@ -16,6 +16,12 @@ function formatVND(amount) {
   return new Intl.NumberFormat('vi-VN').format(num) + ' ₫';
 }
 
+function formatCode(prefix, id, width = 3) {
+  const num = Number(id);
+  if (!Number.isInteger(num) || num <= 0) return '-';
+  return `${prefix}-${String(num).padStart(width, '0')}`;
+}
+
 function getRoomStatusMeta(status) {
   switch (status) {
     case 'Available':
@@ -26,6 +32,21 @@ function getRoomStatusMeta(status) {
       return { label: 'Đang dọn phòng', badgeClass: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' };
     case 'Maintenance':
       return { label: 'Đang bảo trì', badgeClass: 'bg-danger-subtle text-danger border border-danger-subtle' };
+    default:
+      return { label: status || 'Không rõ', badgeClass: 'bg-secondary-subtle text-secondary' };
+  }
+}
+
+function getBookingStatusMeta(status) {
+  switch (status) {
+    case 'Confirmed':
+      return { label: 'Đã đặt', badgeClass: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' };
+    case 'CheckedIn':
+      return { label: 'Đang ở', badgeClass: 'bg-primary-subtle text-primary border border-primary-subtle' };
+    case 'CheckedOut':
+      return { label: 'Đã trả phòng', badgeClass: 'bg-success-subtle text-success border border-success-subtle' };
+    case 'Cancelled':
+      return { label: 'Đã hủy', badgeClass: 'bg-secondary-subtle text-secondary border border-secondary-subtle' };
     default:
       return { label: status || 'Không rõ', badgeClass: 'bg-secondary-subtle text-secondary' };
   }
@@ -102,8 +123,9 @@ function renderSidebar(activePage, user) {
   const navItems = [
     { id: 'dashboard', label: 'Tổng quan (Dashboard)', href: '/dashboard.html', ready: true },
     { id: 'rooms', label: 'Phòng & Hạng phòng', href: '/rooms.html', ready: true },
-    { id: 'customers', label: 'Khách hàng & Dịch vụ', href: '#', ready: false, note: 'Phần 2' },
-    { id: 'bookings', label: 'Đặt phòng & Check-in', href: '#', ready: false, note: 'Phần 3' },
+    { id: 'customers', label: 'Khách hàng', href: '/customers.html', ready: true },
+    { id: 'services', label: 'Dịch vụ', href: '/services.html', ready: true },
+    { id: 'bookings', label: 'Đặt phòng & Check-in', href: '/bookings.html', ready: true },
     { id: 'invoices', label: 'Hóa đơn & Báo cáo', href: '#', ready: false, note: 'Phần 4' },
   ];
 
