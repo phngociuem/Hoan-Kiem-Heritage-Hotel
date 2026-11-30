@@ -340,22 +340,16 @@
     }
 
     function getStatusBadgesHtml(booking) {
-      const statusMap = {
-        Confirmed: { text: 'Đã xác nhận', cls: 'bg-info-subtle text-info-emphasis border-info-subtle' },
-        CheckedIn: { text: 'Đang lưu trú', cls: 'bg-primary-subtle text-primary border-primary-subtle' },
-        CheckedOut: { text: 'Đã trả phòng', cls: 'bg-success-subtle text-success border-success-subtle' },
-        Cancelled: { text: 'Đã hủy', cls: 'bg-danger-subtle text-danger border-danger-subtle' },
-      };
+      const st = getBookingStatusMeta(booking.Status);
       const payMap = {
-        Paid: { text: 'Đã thanh toán', cls: 'bg-success-subtle text-success border-success-subtle' },
-        Unpaid: { text: 'Chưa thanh toán', cls: 'bg-warning-subtle text-warning-emphasis border-warning-subtle' },
+        Paid: { text: 'Đã thanh toán', cls: 'bg-success-subtle text-success border border-success-subtle' },
+        Unpaid: { text: 'Chưa thanh toán', cls: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' },
       };
-      const st = statusMap[booking.Status] || { text: booking.Status, cls: 'bg-secondary-subtle text-secondary' };
-      const py = payMap[booking.PaymentStatus] || { text: booking.PaymentStatus, cls: 'bg-secondary-subtle text-secondary' };
+      const py = payMap[booking.PaymentStatus] || { text: booking.PaymentStatus || 'Chưa rõ', cls: 'bg-secondary-subtle text-secondary' };
 
       return `
-        <span class="badge border ${st.cls} me-1">${escapeHtml(st.text)}</span>
-        <span class="badge border ${py.cls}">${escapeHtml(py.text)}</span>
+        <span class="badge ${st.badgeClass} me-1">${escapeHtml(st.label)}</span>
+        <span class="badge ${py.cls}">${escapeHtml(py.text)}</span>
       `;
     }
 

@@ -237,7 +237,7 @@ router.post('/backup/create', requireLogin, requireAdmin, async (req, res) => {
     });
   } catch (err) {
     console.error('Create backup error:', err);
-    return res.status(500).json({ error: `Không thể tạo bản sao lưu CSDL: ${err.message}` });
+    return res.status(500).json({ error: 'Không thể tạo bản sao lưu cơ sở dữ liệu.' });
   }
 });
 
@@ -356,7 +356,7 @@ router.post('/backup/restore', requireLogin, requireAdmin, async (req, res) => {
     });
   } catch (err) {
     console.error('Restore backup error:', err);
-    return res.status(500).json({ error: `Khôi phục CSDL thất bại: ${err.message}` });
+    return res.status(500).json({ error: 'Khôi phục cơ sở dữ liệu thất bại.' });
   } finally {
     if (masterPool) {
       try {
