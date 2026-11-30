@@ -324,12 +324,12 @@ router.get('/reports/insights', requireLogin, requireAdmin, async (req, res) => 
             WHEN b.PaymentStatus = N'Paid' THEN ISNULL(b.PaymentMethod, N'Cash')
             ELSE N'Unpaid'
           END
-        ORDER BY TotalAmount DESC, BookingCount DESC
+        ORDER BY TotalAmount DESC, BookingCount DESC, PaymentKey ASC
       `),
       bindDateFilters(pool.request()).query(`
         SELECT
           c.Nationality,
-          CASE WHEN c.IdType = N'Passport' OR c.Nationality <> N'Việt Nam' THEN N'Quốc tế' ELSE N'Việt Nam' END AS Segment,
+          CASE WHEN c.Nationality = N'Việt Nam' THEN N'Việt Nam' ELSE N'Quốc tế' END AS Segment,
           COUNT(DISTINCT c.CustomerID) AS CustomerCount,
           COUNT(b.BookingID) AS BookingCount,
           CAST(ISNULL(SUM(b.TotalAmount), 0) AS DECIMAL(14, 2)) AS TotalRevenue
@@ -339,9 +339,7 @@ router.get('/reports/insights', requireLogin, requireAdmin, async (req, res) => 
         WHERE b.Status <> N'Cancelled'
           AND (@FromDate IS NULL OR b.CheckInDate >= @FromDate)
           AND (@ToDate IS NULL OR b.CheckInDate <= @ToDate)
-        GROUP BY
-          c.Nationality,
-          CASE WHEN c.IdType = N'Passport' OR c.Nationality <> N'Việt Nam' THEN N'Quốc tế' ELSE N'Việt Nam' END
+        GROUP BY c.Nationality
         ORDER BY TotalRevenue DESC, BookingCount DESC, c.Nationality ASC
       `),
       bindDateFilters(pool.request()).input('Limit', sql.Int, limit).query(`

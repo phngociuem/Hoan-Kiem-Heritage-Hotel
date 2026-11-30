@@ -8,12 +8,14 @@ Tài liệu tóm tắt nhanh toàn bộ điểm mới so với phiên bản ban 
 
 | Bảng | Cột mới | Ràng buộc & Ý nghĩa | Phụ trách kiểm tra |
 |---|---|---|---|
-| `dbo.RoomTypes` | `AreaSqm`, `BedSummary` | Diện tích ($\text{m}^2$, `CHECK 10..500`) và cấu hình giường thực tế (`1 giường Queen`, `1 giường King`, ...). | Minh (Phần 1) |
+| `dbo.RoomTypes` | `AreaSqm`, `BedSummary` | Diện tích (m², `CHECK 10..500`) và cấu hình giường thực tế (`1 giường Queen`, `1 giường King`, ...). | Minh (Phần 1) |
 | `dbo.Customers` | `IdType`, `Nationality` | Loại giấy tờ (`CCCD` 12 số, `CMND` 9 số, `Passport` 6–15 ký tự chữ/số qua `CK_Customers_IdentityFormat` dùng `COLLATE Latin1_General_BIN2`) và Quốc tịch (hỗ trợ khách quốc tế Pháp, Nhật, Hàn, Anh). | Đăng (Phần 2) |
 | `dbo.Bookings` | `GuestCount`, `BookingSource`, `PaymentMethod`, `CheckedInAt`, `CheckedOutAt` | Số khách (chặn vượt tổng `MaxGuests` bởi cả Backend và Trigger), Kênh đặt (`WalkIn`, `Phone`, `Website`, `OTA`), Hình thức thanh toán (`Cash`, `Transfer`, `Card` ràng buộc `CK_Bookings_PaymentSync`), và dấu thời gian nhận/trả thực tế. | Tiến Anh (Phần 3) |
 
 ### Nâng cấp mới ở tầng Trigger & View
 - **`dbo.trg_BookingRooms_CheckOverlap`** (`database/01_part3_bookings.sql`): Ngoài kiểm tra trùng lịch ngày `[CheckInDate, CheckOutDate)`, Trigger đã kiểm tra thêm sức chứa `b.GuestCount > SUM(rt.MaxGuests)` theo tập dòng (`inserted`), giúp chặn vi phạm ngay cả khi thao tác trực tiếp trong SSMS.
+  - *Lưu ý vấn đáp 1:* Trigger chỉ gắn `AFTER INSERT, UPDATE` (không gắn `DELETE`) để luồng `PUT /api/bookings/:id` có thể xóa phòng cũ trước rồi mới chèn phòng mới mà không bị chặn giữa chừng; cả nhóm cần nắm rõ chi tiết này nếu giảng viên hỏi về thao tác `DELETE` trực tiếp trên `BookingRooms` trong SSMS.
+  - *Lưu ý vấn đáp 2:* Khi thao tác tay trên SSMS cho đơn nhiều phòng có `GuestCount` lớn hơn `MaxGuests` của 1 phòng, phải chèn tất cả phòng của đơn trong **1 câu `INSERT` nhiều dòng** (nếu chèn lẻ từng dòng một, dòng đầu sẽ bị Trigger rollback do chưa đủ sức chứa).
 - **Set-Based Insert ở Backend (`src/routes/bookings.js`)**: `POST /api/bookings` và `PUT /api/bookings/:id` dùng `insertBookingRoomsBatch` chèn nhiều phòng trong 1 câu `INSERT`, bảo đảm đơn nhiều phòng (ví dụ 2 phòng × 2 khách = 4 khách) vượt qua kiểm tra Trigger chính xác.
 - **`dbo.vw_CustomerServiceProfile`** được đưa vào `database/02_views_reports.sql` để đủ cả 4 View ngay sau 4 script khởi tạo chuẩn (`01_part1` → `01_part2` → `01_part3` → `02_views_reports`).
 

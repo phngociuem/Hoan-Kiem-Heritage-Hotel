@@ -300,6 +300,7 @@
                     <div class="text-muted">Chủ TK: <strong>HOAN KIEM HERITAGE HOTEL</strong></div>
                     <div class="text-muted">Nội dung: <code id="invQrMemo">--</code></div>
                   </div>
+                  <div id="invQrCounterNote" class="text-muted mt-1 d-none"></div>
                 </div>
               </div>
             </div>
@@ -488,9 +489,11 @@
       const qrTitle = document.getElementById('invQrTitle');
       const qrPaidBadge = document.getElementById('invQrPaidBadge');
       const qrDetails = document.getElementById('invQrDetails');
+      const qrCounterNote = document.getElementById('invQrCounterNote');
 
       qrFallback.classList.add('d-none');
       qrFallback.classList.remove('d-flex');
+      qrCounterNote.classList.add('d-none');
 
       if (b.Status === 'Cancelled') {
         qrImg.classList.add('d-none');
@@ -499,11 +502,19 @@
         qrDetails.classList.add('d-none');
         qrBox.classList.remove('d-none');
       } else if (b.PaymentStatus === 'Paid') {
+        const isTransfer = b.PaymentMethod === 'Transfer';
         qrImg.classList.add('d-none');
-        qrDetails.classList.remove('d-none');
+        qrDetails.classList.toggle('d-none', !isTransfer);
         qrPaidBadge.textContent = `Đã thanh toán (${getPaymentMethodLabel(b.PaymentMethod)})`;
         qrPaidBadge.classList.remove('d-none');
-        qrTitle.textContent = 'Thông tin đối soát thanh toán';
+        qrTitle.textContent = isTransfer ? 'Thông tin đối soát chuyển khoản' : 'Thông tin thanh toán';
+        if (!isTransfer) {
+          const paidTime = b.CheckedOutAt || b.CheckedInAt;
+          qrCounterNote.textContent = paidTime
+            ? `Đã thu đủ tại quầy lễ tân lúc ${formatDateTimeVN(paidTime)}.`
+            : 'Đã thu đủ tại quầy lễ tân.';
+          qrCounterNote.classList.remove('d-none');
+        }
         qrBox.classList.remove('d-none');
       } else {
         qrPaidBadge.classList.add('d-none');
