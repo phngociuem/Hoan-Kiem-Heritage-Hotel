@@ -234,11 +234,25 @@
             .map((r) => {
               const meta = getRoomStatusMeta(r.Status);
               const badgeLabel = shortLabel[r.Status] || meta.label;
-              const quickAction = r.Status === 'Available'
-                ? `<a href="/booking-form.html?roomId=${escapeHtml(r.RoomID)}" class="btn btn-outline-success btn-sm w-100 room-tile-action">+ Đặt phòng</a>`
-                : r.Status === 'Cleaning'
-                  ? `<button type="button" class="btn btn-outline-warning btn-sm w-100 room-tile-action btn-mark-clean" data-id="${escapeHtml(r.RoomID)}" data-num="${escapeHtml(r.RoomNumber)}">Đã dọn xong</button>`
-                  : `<div class="small text-muted text-truncate" style="font-size: 0.72rem;">${escapeHtml(r.Note || '-')}</div>`;
+              let subLineHtml = `<div class="small fw-semibold text-dark tabular-nums text-nowrap">${escapeHtml(formatVND(r.BasePrice))}</div>`;
+              let quickAction = `<div class="small text-muted text-truncate" style="font-size: 0.72rem;">${escapeHtml(r.Note || '-')}</div>`;
+
+              if (r.Status === 'Available') {
+                quickAction = `<a href="/booking-form.html?roomId=${escapeHtml(r.RoomID)}" class="btn btn-outline-success btn-sm w-100 room-tile-action">+ Đặt phòng</a>`;
+              } else if (r.Status === 'Cleaning') {
+                quickAction = `<button type="button" class="btn btn-outline-warning btn-sm w-100 room-tile-action btn-mark-clean" data-id="${escapeHtml(r.RoomID)}" data-num="${escapeHtml(r.RoomNumber)}">Đã dọn xong</button>`;
+              } else if (r.Status === 'Occupied' && r.ActiveBookingID) {
+                const guestName = r.ActiveCustomerName || 'Khách đang ở';
+                const outDate = r.ActiveCheckOutDate ? `Trả ${formatShortDate(r.ActiveCheckOutDate)}` : '';
+                subLineHtml = `<div class="small fw-semibold text-primary text-truncate" title="${escapeHtml(`${guestName} (${r.ActiveBookingCode || ''})`)}">${escapeHtml(guestName)}</div>`
+                  + `<div class="small text-muted text-truncate" style="font-size: 0.72rem;">${escapeHtml(r.ActiveBookingCode || '')}${outDate ? ` · ${escapeHtml(outDate)}` : ''}</div>`;
+                quickAction = `
+                  <div class="d-flex gap-1">
+                    <a href="/booking-form.html?id=${escapeHtml(r.ActiveBookingID)}" class="btn btn-outline-primary btn-sm flex-fill room-tile-action">Đơn / DV</a>
+                    <a href="/invoice.html?id=${escapeHtml(r.ActiveBookingID)}" class="btn btn-outline-secondary btn-sm flex-fill room-tile-action">Hóa đơn</a>
+                  </div>
+                `;
+              }
 
               return `
                 <div class="room-tile ${tileClass[r.Status] || ''}">
@@ -247,7 +261,7 @@
                     <span class="badge text-nowrap ${escapeHtml(meta.badgeClass)}" style="font-size: 0.68rem;">${escapeHtml(badgeLabel)}</span>
                   </div>
                   <div class="small text-muted text-truncate" title="${escapeHtml(r.TypeName)}">${escapeHtml(r.TypeName)}</div>
-                  <div class="small fw-semibold text-dark tabular-nums text-nowrap">${escapeHtml(formatVND(r.BasePrice))}</div>
+                  ${subLineHtml}
                   <div class="mt-auto pt-1">${quickAction}</div>
                 </div>
               `;
@@ -359,6 +373,12 @@
       });
     }
 
+    function getLocalTodayIso() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+
     function renderActiveBookings(checkedInItems, confirmedItems) {
       const tbody = document.getElementById('activeBookingsBody');
       const combined = [...(checkedInItems || []), ...(confirmedItems || [])].slice(0, 8);
@@ -367,10 +387,17 @@
         return;
       }
 
+      const todayIso = getLocalTodayIso();
       tbody.innerHTML = combined
         .map((b) => {
           const meta = getBookingStatusMeta(b.Status);
           const id = escapeHtml(b.BookingID);
+          let urgencyBadge = '';
+          if (b.Status === 'Confirmed' && b.CheckInDate === todayIso) {
+            urgencyBadge = '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1">Nhận hôm nay</span>';
+          } else if (b.Status === 'CheckedIn' && b.CheckOutDate === todayIso) {
+            urgencyBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">Trả hôm nay</span>';
+          }
           return `
             <tr>
               <td class="fw-bold text-nowrap">${escapeHtml(b.BookingCode)}</td>
@@ -380,9 +407,9 @@
               </td>
               <td>${escapeHtml(b.RoomNumbers || '-')}</td>
               <td class="small text-nowrap tabular-nums">${escapeHtml(formatShortDate(b.CheckInDate))} - ${escapeHtml(formatShortDate(b.CheckOutDate))}</td>
-              <td><span class="status-badge ${escapeHtml(meta.badgeClass)}">${escapeHtml(meta.label)}</span></td>
+              <td><span class="status-badge ${escapeHtml(meta.badgeClass)}">${escapeHtml(meta.label)}</span>${urgencyBadge}</td>
               <td class="text-end text-nowrap">
-                <a href="/booking-form.html?id=${id}" class="btn btn-outline-secondary btn-sm">Chi tiết</a>
+                <a href="/booking-form.html?id=${id}" class="btn btn-outline-secondary btn-sm">Đơn / DV</a>
                 <a href="/invoice.html?id=${id}" class="btn btn-outline-primary btn-sm">Hóa đơn</a>
               </td>
             </tr>

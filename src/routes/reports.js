@@ -263,6 +263,137 @@ router.get('/reports/top', requireLogin, requireAdmin, async (req, res) => {
   }
 });
 
+// GET /api/reports/insights - Phan tich kenh dat, phuong thuc thanh toan, quoc tich & Top dich vu (chi Admin)
+router.get('/reports/insights', requireLogin, requireAdmin, async (req, res) => {
+  try {
+    const rawLimit = req.query.limit;
+    let limit = 8;
+    if (rawLimit !== undefined && rawLimit !== null && String(rawLimit).trim() !== '') {
+      const parsedLimit = parsePositiveInt(rawLimit);
+      if (!parsedLimit || parsedLimit > 50) {
+        return res.status(400).json({ error: 'Tham số limit không hợp lệ (chấp nhận từ 1 đến 50).' });
+      }
+      limit = parsedLimit;
+    }
+
+    const fromCheck = parseDateParam(req.query.fromDate ?? req.query.FromDate, 'Từ ngày');
+    if (fromCheck.error) return res.status(400).json({ error: fromCheck.error });
+
+    const toCheck = parseDateParam(req.query.toDate ?? req.query.ToDate, 'Đến ngày');
+    if (toCheck.error) return res.status(400).json({ error: toCheck.error });
+
+    if (fromCheck.value && toCheck.value && fromCheck.value > toCheck.value) {
+      return res.status(400).json({ error: 'Từ ngày phải nhỏ hơn hoặc bằng Đến ngày.' });
+    }
+
+    const pool = await getPool();
+    const bindDateFilters = (request) =>
+      request
+        .input('FromDate', sql.Date, toSqlDate(fromCheck.value))
+        .input('ToDate', sql.Date, toSqlDate(toCheck.value));
+
+    const [sourceRes, paymentRes, nationalityRes, serviceRes] = await Promise.all([
+      bindDateFilters(pool.request()).query(`
+        SELECT
+          b.BookingSource,
+          COUNT(*) AS BookingCount,
+          ISNULL(SUM(b.GuestCount), 0) AS TotalGuests,
+          CAST(ISNULL(SUM(b.TotalAmount), 0) AS DECIMAL(14, 2)) AS TotalRevenue,
+          CAST(ISNULL(AVG(b.TotalAmount), 0) AS DECIMAL(14, 2)) AS AvgBookingValue
+        FROM dbo.Bookings AS b
+        WHERE b.Status <> N'Cancelled'
+          AND (@FromDate IS NULL OR b.CheckInDate >= @FromDate)
+          AND (@ToDate IS NULL OR b.CheckInDate <= @ToDate)
+        GROUP BY b.BookingSource
+        ORDER BY TotalRevenue DESC, BookingCount DESC, b.BookingSource ASC
+      `),
+      bindDateFilters(pool.request()).query(`
+        SELECT
+          CASE
+            WHEN b.PaymentStatus = N'Paid' THEN ISNULL(b.PaymentMethod, N'Cash')
+            ELSE N'Unpaid'
+          END AS PaymentKey,
+          COUNT(*) AS BookingCount,
+          CAST(ISNULL(SUM(b.TotalAmount), 0) AS DECIMAL(14, 2)) AS TotalAmount
+        FROM dbo.Bookings AS b
+        WHERE b.Status <> N'Cancelled'
+          AND (@FromDate IS NULL OR b.CheckInDate >= @FromDate)
+          AND (@ToDate IS NULL OR b.CheckInDate <= @ToDate)
+        GROUP BY
+          CASE
+            WHEN b.PaymentStatus = N'Paid' THEN ISNULL(b.PaymentMethod, N'Cash')
+            ELSE N'Unpaid'
+          END
+        ORDER BY TotalAmount DESC, BookingCount DESC
+      `),
+      bindDateFilters(pool.request()).query(`
+        SELECT
+          c.Nationality,
+          CASE WHEN c.IdType = N'Passport' OR c.Nationality <> N'Việt Nam' THEN N'Quốc tế' ELSE N'Việt Nam' END AS Segment,
+          COUNT(DISTINCT c.CustomerID) AS CustomerCount,
+          COUNT(b.BookingID) AS BookingCount,
+          CAST(ISNULL(SUM(b.TotalAmount), 0) AS DECIMAL(14, 2)) AS TotalRevenue
+        FROM dbo.Bookings AS b
+        INNER JOIN dbo.Customers AS c
+          ON b.CustomerID = c.CustomerID
+        WHERE b.Status <> N'Cancelled'
+          AND (@FromDate IS NULL OR b.CheckInDate >= @FromDate)
+          AND (@ToDate IS NULL OR b.CheckInDate <= @ToDate)
+        GROUP BY
+          c.Nationality,
+          CASE WHEN c.IdType = N'Passport' OR c.Nationality <> N'Việt Nam' THEN N'Quốc tế' ELSE N'Việt Nam' END
+        ORDER BY TotalRevenue DESC, BookingCount DESC, c.Nationality ASC
+      `),
+      bindDateFilters(pool.request()).input('Limit', sql.Int, limit).query(`
+        SELECT TOP (@Limit)
+          s.ServiceID,
+          s.ServiceName,
+          s.Category,
+          s.Unit,
+          s.UnitPrice,
+          COUNT(CASE WHEN b.BookingID IS NOT NULL THEN bs.BookingServiceID END) AS UsageCount,
+          ISNULL(SUM(CASE WHEN b.BookingID IS NOT NULL THEN bs.Quantity ELSE 0 END), 0) AS TotalQuantity,
+          CAST(ISNULL(SUM(
+            CASE WHEN b.BookingID IS NOT NULL
+              THEN CAST(bs.Quantity AS DECIMAL(14, 2)) * CAST(bs.UnitPrice AS DECIMAL(14, 2))
+              ELSE 0
+            END
+          ), 0) AS DECIMAL(14, 2)) AS ServiceRevenue
+        FROM dbo.Services AS s
+        LEFT JOIN dbo.BookingServices AS bs
+          ON s.ServiceID = bs.ServiceID
+        LEFT JOIN dbo.Bookings AS b
+          ON bs.BookingID = b.BookingID
+          AND b.Status <> N'Cancelled'
+          AND (@FromDate IS NULL OR b.CheckInDate >= @FromDate)
+          AND (@ToDate IS NULL OR b.CheckInDate <= @ToDate)
+        GROUP BY
+          s.ServiceID,
+          s.ServiceName,
+          s.Category,
+          s.Unit,
+          s.UnitPrice
+        ORDER BY ServiceRevenue DESC, TotalQuantity DESC, s.ServiceID ASC
+      `),
+    ]);
+
+    return res.json({
+      limit,
+      filters: {
+        fromDate: fromCheck.value,
+        toDate: toCheck.value,
+      },
+      byBookingSource: sourceRes.recordset || [],
+      byPaymentMethod: paymentRes.recordset || [],
+      byNationality: nationalityRes.recordset || [],
+      topServices: serviceRes.recordset || [],
+    });
+  } catch (err) {
+    console.error('Report insights error:', err);
+    return res.status(500).json({ error: 'Không thể tải dữ liệu phân tích kênh đặt & dịch vụ.' });
+  }
+});
+
 // GET /api/reports/export/csv - Xuat file CSV UTF-8 BOM khop bo loc bao cao (chi Admin)
 router.get('/reports/export/csv', requireLogin, requireAdmin, async (req, res) => {
   try {

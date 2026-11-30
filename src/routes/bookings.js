@@ -182,6 +182,7 @@ async function lockBooking(transaction, bookingId) {
         CustomerID,
         CONVERT(CHAR(10), CheckInDate, 23) AS CheckInDate,
         CONVERT(CHAR(10), CheckOutDate, 23) AS CheckOutDate,
+        GuestCount,
         Status
       FROM dbo.Bookings WITH (UPDLOCK, HOLDLOCK)
       WHERE BookingID = @BookingID
@@ -229,15 +230,19 @@ async function getService(transaction, serviceId) {
   return service;
 }
 
-async function insertBookingRoom(transaction, bookingId, roomId, price) {
-  await new sql.Request(transaction)
-    .input('BookingID', sql.Int, bookingId)
-    .input('RoomID', sql.Int, roomId)
-    .input('PricePerNight', sql.Decimal(12, 2), price)
-    .query(`
-      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight)
-      VALUES (@BookingID, @RoomID, @PricePerNight)
-    `);
+// Chen nhieu phong trong 1 lenh SQL Set-Based de Trigger 1 kiem tra du tong suc chua ca don
+async function insertBookingRoomsBatch(transaction, bookingId, roomIds, roomsMap) {
+  if (!roomIds || roomIds.length === 0) return;
+  const request = new sql.Request(transaction).input('BookingID', sql.Int, bookingId);
+  const valuesSql = roomIds.map((roomId, index) => {
+    request.input(`RoomID_${index}`, sql.Int, roomId);
+    request.input(`Price_${index}`, sql.Decimal(12, 2), roomsMap.get(roomId).BasePrice);
+    return `(@BookingID, @RoomID_${index}, @Price_${index})`;
+  });
+  await request.query(`
+    INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight)
+    VALUES ${valuesSql.join(', ')}
+  `);
 }
 
 // Don gia dich vu lay tu danh muc tai thoi diem ghi nhan (dong bang gia)
@@ -578,9 +583,9 @@ router.post('/bookings', requireLogin, async (req, res) => {
         .input('BookingCode', sql.NVarChar(20), bookingCode)
         .query('UPDATE dbo.Bookings SET BookingCode = @BookingCode WHERE BookingID = @BookingID');
 
-      for (const roomId of data.roomIds) {
-        await insertBookingRoom(tx, bookingId, roomId, rooms.get(roomId).BasePrice);
-        if (data.checkInNow) {
+      await insertBookingRoomsBatch(tx, bookingId, data.roomIds, rooms);
+      if (data.checkInNow) {
+        for (const roomId of data.roomIds) {
           await setRoomStatus(tx, roomId, 'Occupied');
         }
       }
@@ -646,6 +651,15 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
         );
       }
 
+      const previousGuestCount = Number(booking.GuestCount) || 1;
+      // Neu giam so khach (vd: ha hang phong), giam GuestCount truoc khi xoa phong cu de Trigger khong chan tam thoi
+      if (data.guestCount < previousGuestCount) {
+        await new sql.Request(tx)
+          .input('BookingID', sql.Int, bookingId)
+          .input('GuestCount', sql.Int, data.guestCount)
+          .query('UPDATE dbo.Bookings SET GuestCount = @GuestCount WHERE BookingID = @BookingID');
+      }
+
       // 1) Bo phong khong con chon truoc khi doi ngay tren Bookings de tranh trigger bao trung phong cu
       for (const roomId of removedIds) {
         await new sql.Request(tx)
@@ -654,8 +668,7 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
           .query('DELETE FROM dbo.BookingRooms WHERE BookingID = @BookingID AND RoomID = @RoomID');
       }
 
-      // 2) Cap nhat ngay/khach hang/nguon/ghi chu truoc (chua cap nhat GuestCount)
-      //    de Trigger 1 va buoc 3 kiem tra trung lich tren khoang ngay moi
+      // 2) Cap nhat ngay/khach hang/nguon/ghi chu truoc de Trigger 1 & 3 kiem tra trung lich tren khoang ngay moi
       await new sql.Request(tx)
         .input('BookingID', sql.Int, bookingId)
         .input('CustomerID', sql.Int, data.customerId)
@@ -673,20 +686,22 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
           WHERE BookingID = @BookingID
         `);
 
-      // 3) Chen phong moi theo ngay moi va cham lai cac phong giu nguyen
-      for (const roomId of addedIds) {
-        await insertBookingRoom(tx, bookingId, roomId, rooms.get(roomId).BasePrice);
+      // 3) Chen tat ca phong moi theo lo Set-Based va cham lai cac phong giu nguyen
+      await insertBookingRoomsBatch(tx, bookingId, addedIds, rooms);
+
+      if (oldRoomIds.length > removedIds.length) {
+        await new sql.Request(tx)
+          .input('BookingID', sql.Int, bookingId)
+          .query('UPDATE dbo.BookingRooms SET PricePerNight = PricePerNight WHERE BookingID = @BookingID');
       }
 
-      await new sql.Request(tx)
-        .input('BookingID', sql.Int, bookingId)
-        .query('UPDATE dbo.BookingRooms SET PricePerNight = PricePerNight WHERE BookingID = @BookingID');
-
-      // 4) Cap nhat GuestCount sau khi du danh sach phong moi de Trigger 3 kiem tra dung suc chua
-      await new sql.Request(tx)
-        .input('BookingID', sql.Int, bookingId)
-        .input('GuestCount', sql.Int, data.guestCount)
-        .query('UPDATE dbo.Bookings SET GuestCount = @GuestCount WHERE BookingID = @BookingID');
+      // 4) Neu tang so khach, cap nhat GuestCount sau khi du danh sach phong moi de Trigger 3 kiem tra dung suc chua
+      if (data.guestCount > previousGuestCount) {
+        await new sql.Request(tx)
+          .input('BookingID', sql.Int, bookingId)
+          .input('GuestCount', sql.Int, data.guestCount)
+          .query('UPDATE dbo.Bookings SET GuestCount = @GuestCount WHERE BookingID = @BookingID');
+      }
 
       // 5) Khach dang o: chi chuyen phong tra ra sang Cleaning va phong them moi sang Occupied
       if (isStaying) {

@@ -326,6 +326,21 @@ async function runSqlAudit() {
       UPDATE dbo.Bookings SET GuestCount = 99 WHERE BookingID = @BID;
     `)
   );
+
+  await runExpectingReject('trg_BookingRooms_CheckOverlap phai chan chen BookingRooms thieu suc chua', (req) =>
+    req.query(`
+      DECLARE @NewId INT;
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-CAP-ERR', 1, 1, '2027-01-10', '2027-01-12', 8, N'WalkIn', N'Confirmed');
+      SET @NewId = SCOPE_IDENTITY();
+      DECLARE @SmallRoom INT = (
+        SELECT TOP (1) r.RoomID
+        FROM dbo.Rooms AS r INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
+        WHERE rt.MaxGuests <= 2
+      );
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@NewId, @SmallRoom, 950000);
+    `)
+  );
   pass('CK_Customers_IdentityFormat, CK_Bookings_PaymentSync & Trigger suc chua chan loi dung');
 }
 
@@ -386,6 +401,7 @@ async function runHttpAndLifecycleTests() {
       ['GET', '/api/backup/list'],
       ['GET', '/api/reports/revenue'],
       ['GET', '/api/reports/top'],
+      ['GET', '/api/reports/insights'],
       ['GET', '/api/reports/export/csv'],
       ['POST', '/api/room-types', { typeName: 'X', basePrice: 100000, maxGuests: 2, areaSqm: 20, bedSummary: '1 giuong' }],
       ['POST', '/api/services', { serviceName: 'X', category: 'Khác', unitPrice: 10000, unit: 'Lượt' }],
@@ -430,6 +446,25 @@ async function runHttpAndLifecycleTests() {
     const natRes = await admin.request(`/api/customers?searchField=nationality&q=${encodeURIComponent('Anh')}`);
     assert.equal(natRes.status, 200);
     assert.ok(natRes.json.items.length >= 1 && natRes.json.items.every((c) => c.Nationality === 'Anh'), 'Tim theo Quoc tich Anh chi duoc tra khach quoc tich Anh');
+
+    const intlSegRes = await admin.request('/api/customers?segment=intl&pageSize=20');
+    assert.equal(intlSegRes.status, 200);
+    assert.ok(intlSegRes.json.items.length >= 4 && intlSegRes.json.items.every((c) => c.IdType === 'Passport' || c.Nationality !== 'Việt Nam'), 'Segment intl chi tra khach quoc te');
+    const noBkSegRes = await admin.request('/api/customers?segment=noBooking&pageSize=20');
+    assert.equal(noBkSegRes.status, 200);
+    assert.ok(noBkSegRes.json.items.length >= 3, 'Segment noBooking phai khop Q10 (>= 3 khach)');
+    const vipSegRes = await admin.request('/api/customers?segment=vip&pageSize=20');
+    assert.equal(vipSegRes.status, 200);
+    assert.ok(vipSegRes.json.items.length >= 1, 'Segment vip phai tra duoc khach VIP');
+
+    const insightsRes = await admin.request('/api/reports/insights?limit=5');
+    assert.equal(insightsRes.status, 200);
+    assert.ok(Array.isArray(insightsRes.json.byBookingSource) && insightsRes.json.byBookingSource.length >= 1);
+    assert.ok(Array.isArray(insightsRes.json.byPaymentMethod) && insightsRes.json.byPaymentMethod.length >= 1);
+    assert.ok(Array.isArray(insightsRes.json.topServices) && insightsRes.json.topServices.length >= 1);
+    const srcTotalRev = insightsRes.json.byBookingSource.reduce((s, r) => s + Number(r.TotalRevenue || 0), 0);
+    const payTotalRev = insightsRes.json.byPaymentMethod.reduce((s, r) => s + Number(r.TotalAmount || 0), 0);
+    assert.equal(srcTotalRev, payTotalRev, 'Tong doanh thu BookingSource vs PaymentMethod trong insights phai bang nhau');
 
     const invSeedRes = await admin.request('/api/reports/invoice/1');
     assert.equal(invSeedRes.status, 200);
@@ -538,6 +573,12 @@ async function runHttpAndLifecycleTests() {
     const roomOccupied = (await pool.request().input('RID', sql.Int, chosenRoom.RoomID).query('SELECT Status FROM dbo.Rooms WHERE RoomID = @RID')).recordset[0].Status;
     assert.equal(roomOccupied, 'Occupied', 'Sau checkInNow, phong phai doi sang Occupied');
 
+    const activeRoomsRes = await admin.request('/api/rooms?page=1&pageSize=30');
+    assert.equal(activeRoomsRes.status, 200);
+    const occupiedTile = activeRoomsRes.json.items.find((r) => r.RoomID === chosenRoom.RoomID);
+    assert.equal(occupiedTile.ActiveBookingID, createdTempSql.bookingId, 'GET /api/rooms phai tra ActiveBookingID cho phong Occupied');
+    assert.equal(occupiedTile.ActiveCustomerName, 'Kenji Sato Test', 'GET /api/rooms phai tra ten khach dang o');
+
     const invRes = await admin.request(`/api/reports/invoice/${createdTempSql.bookingId}`);
     assert.equal(invRes.status, 200);
     assert.equal(invRes.json.booking.IdType, 'Passport');
@@ -593,13 +634,29 @@ async function runHttpAndLifecycleTests() {
         customerId: createdTempSql.customerId,
         checkInDate: futureDates.D1,
         checkOutDate: futureDates.D4,
+        guestCount: Number(rA.MaxGuests || 2) + Number(rB.MaxGuests || 2),
+        bookingSource: 'Website',
+        roomIds: [rA.RoomID, rB.RoomID],
+        services: [],
+      },
+    });
+    assert.equal(b1Res.status, 201, `Dat nhieu phong dong thoi (Set-Based insert) phai 201: ${b1Res.text}`);
+
+    // Ha so khach + bo b2 de chuan bi test hoi quy doi phong giua 2 don
+    const downsizeRes = await admin.request(`/api/bookings/${b1Res.json.bookingId}`, {
+      method: 'PUT',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: futureDates.D1,
+        checkOutDate: futureDates.D4,
         guestCount: 1,
         bookingSource: 'Website',
         roomIds: [rA.RoomID],
         services: [],
       },
     });
-    assert.equal(b1Res.status, 201);
+    assert.equal(downsizeRes.status, 200, `PUT ha so khach + giam phong phai 200: ${downsizeRes.text}`);
+
     const b2Res = await admin.request('/api/bookings', {
       method: 'POST',
       body: {
