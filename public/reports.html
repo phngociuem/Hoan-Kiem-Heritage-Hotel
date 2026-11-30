@@ -69,7 +69,7 @@
           </nav>
           <h1 class="h5 fw-bold mb-0 text-dark">Báo cáo Doanh thu &amp; Phân tích Kinh doanh</h1>
           <div class="small text-muted">
-            Tổng hợp doanh thu phòng, dịch vụ từ <code>dbo.vw_RevenueSummary</code> và <code>sp_GetRevenueReport</code>
+            Tổng hợp từ <code>dbo.vw_RevenueSummary</code> và <code>sp_GetRevenueReport</code> · Đơn vị: <strong>VNĐ</strong> · Mốc ngày nhận phòng (<code>CheckInDate</code>) · Loại trừ đơn <code>Cancelled</code>
           </div>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -125,11 +125,11 @@
             <section class="card-panel p-3 mb-4" aria-label="Bộ lọc báo cáo doanh thu">
               <form id="revenueFilterForm" class="row g-3 align-items-end">
                 <div class="col-6 col-md-3 col-xl-2">
-                  <label for="filterFromDate" class="form-label small fw-medium mb-1">Từ ngày</label>
+                  <label for="filterFromDate" class="form-label small fw-medium mb-1">Từ ngày (CheckInDate)</label>
                   <input type="date" id="filterFromDate" class="form-control form-control-sm">
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
-                  <label for="filterToDate" class="form-label small fw-medium mb-1">Đến ngày</label>
+                  <label for="filterToDate" class="form-label small fw-medium mb-1">Đến ngày (CheckInDate)</label>
                   <input type="date" id="filterToDate" class="form-control form-control-sm">
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
@@ -160,7 +160,7 @@
                 </div>
               </form>
               <div id="roomTypeFilterNote" class="alert alert-info py-2 px-3 small mt-3 mb-0 d-none">
-                Lưu ý: Khi lọc theo hạng phòng, số liệu tổng hợp toàn bộ doanh thu của các đơn đặt phòng (không hủy) có sử dụng hạng phòng đã chọn.
+                Lưu ý: Khi lọc theo hạng phòng, số liệu (VNĐ) quy chiếu theo ngày nhận phòng (<code>CheckInDate</code>) và tổng hợp toàn bộ doanh thu của các đơn hợp lệ (trừ <code>Cancelled</code>) có sử dụng hạng phòng đã chọn.
               </div>
             </section>
 
@@ -172,7 +172,7 @@
                 <div class="kpi-card">
                   <div class="kpi-title">Tổng doanh thu</div>
                   <div class="kpi-number mt-1 text-dark" id="kpiTotalRevenue">--</div>
-                  <div class="kpi-note" id="kpiDateScope">Toàn bộ đơn hợp lệ (trừ Cancelled)</div>
+                  <div class="kpi-note" id="kpiDateScope">Theo CheckInDate · Đơn vị: VNĐ · Trừ Cancelled</div>
                 </div>
               </div>
               <div class="col-sm-6 col-xl-3">
@@ -246,10 +246,10 @@
                       <th>Kỳ báo cáo</th>
                       <th>Mã kỳ</th>
                       <th class="text-center">Số đơn</th>
-                      <th class="text-end">Doanh thu phòng</th>
-                      <th class="text-end">Doanh thu dịch vụ</th>
-                      <th class="text-end">Tổng doanh thu</th>
-                      <th class="text-end">Trung bình / đơn</th>
+                      <th class="text-end">Doanh thu phòng (VNĐ)</th>
+                      <th class="text-end">Doanh thu dịch vụ (VNĐ)</th>
+                      <th class="text-end">Tổng doanh thu (VNĐ)</th>
+                      <th class="text-end">Trung bình / đơn (VNĐ)</th>
                     </tr>
                   </thead>
                   <tbody id="revenueTableBody">
@@ -285,11 +285,11 @@
                   </select>
                 </div>
                 <div class="col-6 col-md-3 col-xl-3">
-                  <label for="topFromDate" class="form-label small fw-medium mb-1">Từ ngày (tùy chọn)</label>
+                  <label for="topFromDate" class="form-label small fw-medium mb-1">Từ ngày nhận phòng (tùy chọn)</label>
                   <input type="date" id="topFromDate" class="form-control form-control-sm">
                 </div>
                 <div class="col-6 col-md-3 col-xl-3">
-                  <label for="topToDate" class="form-label small fw-medium mb-1">Đến ngày (tùy chọn)</label>
+                  <label for="topToDate" class="form-label small fw-medium mb-1">Đến ngày nhận phòng (tùy chọn)</label>
                   <input type="date" id="topToDate" class="form-control form-control-sm">
                 </div>
                 <div class="col-6 col-md-3 col-xl-4 d-flex gap-2">
@@ -310,7 +310,7 @@
               <div class="col-lg-6">
                 <div class="card-panel p-3 h-100">
                   <h2 class="h6 fw-bold mb-1">Top hạng phòng được đặt nhiều nhất</h2>
-                  <div class="small text-muted mb-3">Tính theo tổng lượt phòng đặt (trừ đơn Cancelled)</div>
+                  <div class="small text-muted mb-3">Tính theo tổng lượt phòng đặt (theo CheckInDate, trừ đơn Cancelled)</div>
                   <div class="chart-box-sm">
                     <canvas id="topRoomTypesChart"></canvas>
                   </div>
@@ -319,7 +319,7 @@
               <div class="col-lg-6">
                 <div class="card-panel p-3 h-100">
                   <h2 class="h6 fw-bold mb-1">Top khách hàng chi tiêu nhiều nhất</h2>
-                  <div class="small text-muted mb-3">Tổng tiền từ các đơn đặt phòng hợp lệ (VNĐ)</div>
+                  <div class="small text-muted mb-3">Tổng tiền đơn hợp lệ theo CheckInDate (đơn vị: VNĐ, trừ Cancelled)</div>
                   <div class="chart-box-sm">
                     <canvas id="topCustomersChart"></canvas>
                   </div>
@@ -336,7 +336,7 @@
                     <span class="small text-muted" id="topRoomTypesMeta">--</span>
                   </div>
                   <div class="table-responsive">
-                    <table class="table table-hover table-luxury align-middle mb-0">
+                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.85rem;">
                       <thead>
                         <tr>
                           <th style="width: 48px;">#</th>
@@ -344,7 +344,7 @@
                           <th class="text-center">Lượt đặt</th>
                           <th class="text-center">Số đơn</th>
                           <th class="text-center">Số đêm</th>
-                          <th class="text-end">Doanh thu phòng</th>
+                          <th class="text-end">Doanh thu phòng (VNĐ)</th>
                         </tr>
                       </thead>
                       <tbody id="topRoomTypesBody">
@@ -364,14 +364,14 @@
                     <span class="small text-muted" id="topCustomersMeta">--</span>
                   </div>
                   <div class="table-responsive">
-                    <table class="table table-hover table-luxury align-middle mb-0">
+                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.85rem;">
                       <thead>
                         <tr>
                           <th style="width: 48px;">#</th>
                           <th>Khách hàng</th>
                           <th class="text-center">Số đơn</th>
-                          <th class="text-end">Tổng chi tiêu</th>
-                          <th class="text-end">TB / đơn</th>
+                          <th class="text-end">Tổng chi tiêu (VNĐ)</th>
+                          <th class="text-end">TB / đơn (VNĐ)</th>
                         </tr>
                       </thead>
                       <tbody id="topCustomersBody">
@@ -599,9 +599,10 @@
 
       if (filters.fromDate || filters.toDate) {
         document.getElementById('kpiDateScope').textContent =
-          `Từ ${filters.fromDate || '...'} đến ${filters.toDate || '...'}`;
+          `Theo CheckInDate từ ${filters.fromDate || '...'} đến ${filters.toDate || '...'} · VNĐ · Trừ Cancelled`;
       } else {
-        document.getElementById('kpiDateScope').textContent = 'Toàn bộ đơn hợp lệ (trừ Cancelled)';
+        document.getElementById('kpiDateScope').textContent =
+          'Theo CheckInDate · Đơn vị: VNĐ · Trừ Cancelled';
       }
 
       const noteEl = document.getElementById('roomTypeFilterNote');
@@ -724,8 +725,8 @@
                   <div class="small text-muted">${escapeHtml(c.Phone)}${c.Email ? ` • ${escapeHtml(c.Email)}` : ''}</div>
                 </td>
                 <td class="text-center fw-semibold">${escapeHtml(c.BookingCount)}</td>
-                <td class="text-end fw-semibold text-primary">${formatVND(c.TotalSpending)}</td>
-                <td class="text-end text-muted">${formatVND(c.AvgBookingSpending)}</td>
+                <td class="text-end fw-semibold text-primary text-nowrap">${formatVND(c.TotalSpending)}</td>
+                <td class="text-end text-muted text-nowrap">${formatVND(c.AvgBookingSpending)}</td>
               </tr>
             `
           )
@@ -862,7 +863,7 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
-        await initLayout('invoices');
+        await initLayout('reports');
 
         document.getElementById('revenueFilterForm').addEventListener('submit', (e) => {
           e.preventDefault();
