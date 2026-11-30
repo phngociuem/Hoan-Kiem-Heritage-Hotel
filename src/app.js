@@ -52,7 +52,9 @@ app.use('/api', require('./routes/services'));
 // Phan 3 (Nguyen Tien Anh - 24080377): Bookings & Available Room Search
 app.use('/api', require('./routes/bookings'));
 app.use('/api', require('./routes/search'));
-// Phan 4 (Quach Le Viet Bach - 24080426): app.use('/api', require('./routes/reports')); app.use('/api', require('./routes/backup'));
+// Phan 4 (Quach Le Viet Bach - 24080426): Reports, Invoice & Backup/Restore
+app.use('/api', require('./routes/reports'));
+app.use('/api', require('./routes/backup'));
 
 app.get('/', (req, res) => {
   return res.redirect('/dashboard.html');

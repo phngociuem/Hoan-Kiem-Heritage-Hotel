@@ -126,11 +126,16 @@ function renderSidebar(activePage, user) {
     { id: 'customers', label: 'Khách hàng', href: '/customers.html', ready: true },
     { id: 'services', label: 'Dịch vụ', href: '/services.html', ready: true },
     { id: 'bookings', label: 'Đặt phòng & Check-in', href: '/bookings.html', ready: true },
-    { id: 'invoices', label: 'Hóa đơn & Báo cáo', href: '#', ready: false, note: 'Phần 4' },
+    { id: 'reports', label: 'Báo cáo doanh thu', href: '/reports.html', ready: true },
+    { id: 'invoices', label: 'Hóa đơn', href: '/invoice.html', ready: true },
+    { id: 'backup', label: 'Sao lưu & Phục hồi', href: '/backup.html', ready: true, adminOnly: true },
   ];
 
   const linksHtml = navItems
     .map((item) => {
+      if (item.adminOnly && user.role !== 'Admin') {
+        return '';
+      }
       if (!item.ready) {
         return `
           <span class="nav-link disabled-preview">
