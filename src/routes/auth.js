@@ -76,4 +76,50 @@ router.get('/me', requireLogin, (req, res) => {
   return res.json({ user: req.session.user });
 });
 
+// POST /api/auth/change-password - Nguoi dung tu doi mat khau ca nhan
+router.post('/change-password', requireLogin, async (req, res) => {
+  try {
+    const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Vui lòng nhập mật khẩu hiện tại và mật khẩu mới.' });
+    }
+    if (newPassword.length < 6 || newPassword.length > 100) {
+      return res.status(400).json({ error: 'Mật khẩu mới phải từ 6 đến 100 ký tự.' });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ error: 'Mật khẩu mới phải khác mật khẩu hiện tại.' });
+    }
+
+    const pool = await getPool();
+    const userRes = await pool
+      .request()
+      .input('UserID', sql.Int, req.session.user.userId)
+      .query('SELECT UserID, PasswordHash, IsActive FROM dbo.Users WHERE UserID = @UserID');
+
+    const account = userRes.recordset[0];
+    if (!account || !account.IsActive) {
+      return res.status(401).json({ error: 'Tài khoản không tồn tại hoặc đã bị khóa.' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, account.PasswordHash);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await pool
+      .request()
+      .input('UserID', sql.Int, req.session.user.userId)
+      .input('PasswordHash', sql.NVarChar(255), newHash)
+      .query('UPDATE dbo.Users SET PasswordHash = @PasswordHash WHERE UserID = @UserID');
+
+    return res.json({ message: 'Đã đổi mật khẩu thành công.' });
+  } catch (err) {
+    console.error('Change password error:', err);
+    return res.status(500).json({ error: 'Không thể đổi mật khẩu lúc này.' });
+  }
+});
+
 module.exports = router;

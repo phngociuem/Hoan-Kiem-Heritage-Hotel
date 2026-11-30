@@ -28,7 +28,7 @@
           </div>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
-          <a href="/reports.html" class="btn btn-outline-secondary btn-sm">Xem Báo cáo</a>
+          <a href="/reports.html" class="btn btn-outline-secondary btn-sm admin-only">Xem Báo cáo</a>
           <button type="button" id="btnCreateBackup" class="btn btn-hk-gold btn-sm px-3 admin-only">
             + Tạo bản sao lưu
           </button>
@@ -49,13 +49,11 @@
         <!-- Noi dung danh rieng cho Admin -->
         <div id="adminBackupArea" class="d-none">
           <!-- Canh bao an toan du lieu -->
-          <div class="alert alert-warning border-warning-subtle d-flex align-items-start gap-2 mb-4 small" role="alert">
-            <span class="fw-bold text-warning-emphasis">Lưu ý quan trọng:</span>
-            <span>
-              Thao tác <strong>Khôi phục (Restore)</strong> sẽ ngắt toàn bộ kết nối tạm thời tới CSDL và
-              <strong>thay thế toàn bộ dữ liệu hiện tại</strong> bằng trạng thái tại thời điểm bản sao lưu được tạo.
-              Hãy tạo bản sao lưu mới trước khi khôi phục nếu cần giữ dữ liệu vừa nhập.
-            </span>
+          <div class="alert alert-warning border-warning-subtle mb-4 small" role="alert">
+            <strong class="text-warning-emphasis">Lưu ý quan trọng:</strong>
+            Thao tác <strong>Khôi phục (Restore)</strong> sẽ ngắt toàn bộ kết nối tạm thời tới CSDL và
+            <strong>thay thế toàn bộ dữ liệu hiện tại</strong> bằng trạng thái tại thời điểm bản sao lưu được tạo.
+            Hãy tạo bản sao lưu mới trước khi khôi phục nếu cần giữ dữ liệu vừa nhập.
           </div>
 
           <div id="backupStatusAlert" class="alert d-none mb-4 small" role="alert"></div>

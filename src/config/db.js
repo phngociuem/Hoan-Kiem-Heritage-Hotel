@@ -49,7 +49,20 @@ async function getPool() {
   return poolPromise;
 }
 
+async function resetPool() {
+  const current = poolPromise;
+  poolPromise = null;
+  if (!current) return;
+  try {
+    const pool = await current;
+    await pool.close();
+  } catch {
+    // Bo qua loi dong pool cu sau khi RESTORE DATABASE
+  }
+}
+
 module.exports = {
   sql,
   getPool,
+  resetPool,
 };

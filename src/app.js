@@ -5,6 +5,7 @@ const express = require('express');
 const session = require('express-session');
 
 const { getPool } = require('./config/db');
+const { initDatabase } = require('../scripts/init-db');
 const authRoutes = require('./routes/auth');
 const roomRoutes = require('./routes/rooms');
 
@@ -41,8 +42,9 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Phan 1 (Nguyen Ngoc Minh): Auth & Rooms
+// Phan 1 (Nguyen Ngoc Minh): Auth, Users & Rooms
 app.use('/api/auth', authRoutes);
+app.use('/api', require('./routes/users'));
 app.use('/api', roomRoutes);
 
 // Diem ghep routes cho cac thanh vien tiep theo:
@@ -64,6 +66,19 @@ app.use('/api', (req, res) => {
   return res.status(404).json({ error: 'API endpoint không tồn tại.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Hoan Kiem Heritage Hotel server dang chay tai http://localhost:${PORT}`);
-});
+async function startServer() {
+  try {
+    const initResult = await initDatabase({ onlyIfMissing: true });
+    if (initResult.initialized) {
+      console.log(`Tu dong khoi tao CSDL [${initResult.database}] thanh cong trong ${initResult.elapsedSec}s.`);
+    }
+  } catch (err) {
+    console.warn(`Canh bao: Khong the tu dong kiem tra/khoi tao SQL Server (${err.message}). Server van khoi dong.`);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`Hoan Kiem Heritage Hotel server dang chay tai http://localhost:${PORT}`);
+  });
+}
+
+startServer();

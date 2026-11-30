@@ -108,7 +108,9 @@ router.get('/services', requireLogin, async (req, res) => {
     const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
     const isActiveParam = typeof req.query.isActive === 'string' ? req.query.isActive.trim() : '';
     const sortKey = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'serviceId_asc';
-    const orderBySql = ALLOWED_SERVICE_SORTS[sortKey] || ALLOWED_SERVICE_SORTS.serviceId_asc;
+    const orderBySql = Object.prototype.hasOwnProperty.call(ALLOWED_SERVICE_SORTS, sortKey)
+      ? ALLOWED_SERVICE_SORTS[sortKey]
+      : ALLOWED_SERVICE_SORTS.serviceId_asc;
 
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;

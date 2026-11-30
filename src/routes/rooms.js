@@ -124,12 +124,14 @@ router.get('/room-types', requireLogin, async (req, res) => {
         rt.TypeName,
         rt.BasePrice,
         rt.MaxGuests,
+        rt.AreaSqm,
+        rt.BedSummary,
         rt.Description,
         COUNT(r.RoomID) AS RoomCount
       FROM dbo.RoomTypes AS rt
       LEFT JOIN dbo.Rooms AS r
         ON rt.RoomTypeID = r.RoomTypeID
-      GROUP BY rt.RoomTypeID, rt.TypeName, rt.BasePrice, rt.MaxGuests, rt.Description
+      GROUP BY rt.RoomTypeID, rt.TypeName, rt.BasePrice, rt.MaxGuests, rt.AreaSqm, rt.BedSummary, rt.Description
       ORDER BY rt.BasePrice ASC, rt.RoomTypeID ASC
     `);
     return res.json({ items: result.recordset });
@@ -145,6 +147,8 @@ router.post('/room-types', requireLogin, requireAdmin, async (req, res) => {
     const basePrice = Number(req.body.basePrice);
     const roundedBasePrice = Math.round(basePrice * 100) / 100;
     const maxGuests = parsePositiveInt(req.body.maxGuests);
+    const areaSqm = parsePositiveInt(req.body.areaSqm);
+    const bedSummary = typeof req.body.bedSummary === 'string' ? req.body.bedSummary.trim() : '';
     const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
 
     if (!typeName || typeName.length > 60) {
@@ -158,6 +162,12 @@ router.post('/room-types', requireLogin, requireAdmin, async (req, res) => {
     if (!maxGuests || maxGuests > 20) {
       return res.status(400).json({ error: 'Số khách tối đa phải là số nguyên từ 1 đến 20.' });
     }
+    if (!areaSqm || areaSqm < 10 || areaSqm > 500) {
+      return res.status(400).json({ error: 'Diện tích phòng phải là số nguyên từ 10 đến 500 m².' });
+    }
+    if (!bedSummary || bedSummary.length > 60) {
+      return res.status(400).json({ error: 'Cấu hình giường phải từ 1 đến 60 ký tự.' });
+    }
     if (description.length > 255) {
       return res.status(400).json({ error: 'Mô tả tối đa 255 ký tự.' });
     }
@@ -168,11 +178,13 @@ router.post('/room-types', requireLogin, requireAdmin, async (req, res) => {
       .input('TypeName', sql.NVarChar(60), typeName)
       .input('BasePrice', sql.Decimal(12, 2), roundedBasePrice)
       .input('MaxGuests', sql.Int, maxGuests)
+      .input('AreaSqm', sql.Int, areaSqm)
+      .input('BedSummary', sql.NVarChar(60), bedSummary)
       .input('Description', sql.NVarChar(255), description || null)
       .query(`
-        INSERT INTO dbo.RoomTypes (TypeName, BasePrice, MaxGuests, Description)
-        OUTPUT INSERTED.RoomTypeID, INSERTED.TypeName, INSERTED.BasePrice, INSERTED.MaxGuests, INSERTED.Description
-        VALUES (@TypeName, @BasePrice, @MaxGuests, @Description)
+        INSERT INTO dbo.RoomTypes (TypeName, BasePrice, MaxGuests, AreaSqm, BedSummary, Description)
+        OUTPUT INSERTED.RoomTypeID, INSERTED.TypeName, INSERTED.BasePrice, INSERTED.MaxGuests, INSERTED.AreaSqm, INSERTED.BedSummary, INSERTED.Description
+        VALUES (@TypeName, @BasePrice, @MaxGuests, @AreaSqm, @BedSummary, @Description)
       `);
 
     return res.status(201).json({ item: result.recordset[0] });
@@ -197,6 +209,8 @@ router.put('/room-types/:id', requireLogin, requireAdmin, async (req, res) => {
     const basePrice = Number(req.body.basePrice);
     const roundedBasePrice = Math.round(basePrice * 100) / 100;
     const maxGuests = parsePositiveInt(req.body.maxGuests);
+    const areaSqm = parsePositiveInt(req.body.areaSqm);
+    const bedSummary = typeof req.body.bedSummary === 'string' ? req.body.bedSummary.trim() : '';
     const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
 
     if (!typeName || typeName.length > 60) {
@@ -210,6 +224,12 @@ router.put('/room-types/:id', requireLogin, requireAdmin, async (req, res) => {
     if (!maxGuests || maxGuests > 20) {
       return res.status(400).json({ error: 'Số khách tối đa phải là số nguyên từ 1 đến 20.' });
     }
+    if (!areaSqm || areaSqm < 10 || areaSqm > 500) {
+      return res.status(400).json({ error: 'Diện tích phòng phải là số nguyên từ 10 đến 500 m².' });
+    }
+    if (!bedSummary || bedSummary.length > 60) {
+      return res.status(400).json({ error: 'Cấu hình giường phải từ 1 đến 60 ký tự.' });
+    }
     if (description.length > 255) {
       return res.status(400).json({ error: 'Mô tả tối đa 255 ký tự.' });
     }
@@ -221,14 +241,18 @@ router.put('/room-types/:id', requireLogin, requireAdmin, async (req, res) => {
       .input('TypeName', sql.NVarChar(60), typeName)
       .input('BasePrice', sql.Decimal(12, 2), roundedBasePrice)
       .input('MaxGuests', sql.Int, maxGuests)
+      .input('AreaSqm', sql.Int, areaSqm)
+      .input('BedSummary', sql.NVarChar(60), bedSummary)
       .input('Description', sql.NVarChar(255), description || null)
       .query(`
         UPDATE dbo.RoomTypes
         SET TypeName = @TypeName,
             BasePrice = @BasePrice,
             MaxGuests = @MaxGuests,
+            AreaSqm = @AreaSqm,
+            BedSummary = @BedSummary,
             Description = @Description
-        OUTPUT INSERTED.RoomTypeID, INSERTED.TypeName, INSERTED.BasePrice, INSERTED.MaxGuests, INSERTED.Description
+        OUTPUT INSERTED.RoomTypeID, INSERTED.TypeName, INSERTED.BasePrice, INSERTED.MaxGuests, INSERTED.AreaSqm, INSERTED.BedSummary, INSERTED.Description
         WHERE RoomTypeID = @RoomTypeID
       `);
 
@@ -294,7 +318,9 @@ router.get('/rooms', requireLogin, async (req, res) => {
     }
 
     const sortKey = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'roomNumber_asc';
-    const orderBySql = ALLOWED_ROOM_SORTS[sortKey] || ALLOWED_ROOM_SORTS.roomNumber_asc;
+    const orderBySql = Object.prototype.hasOwnProperty.call(ALLOWED_ROOM_SORTS, sortKey)
+      ? ALLOWED_ROOM_SORTS[sortKey]
+      : ALLOWED_ROOM_SORTS.roomNumber_asc;
 
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
@@ -357,6 +383,9 @@ router.get('/rooms', requireLogin, async (req, res) => {
         rt.TypeName,
         rt.BasePrice,
         rt.MaxGuests,
+        rt.AreaSqm,
+        rt.BedSummary,
+        rt.Description,
         r.Status,
         r.Note
       FROM dbo.Rooms AS r
@@ -441,6 +470,9 @@ router.post('/rooms', requireLogin, requireAdmin, async (req, res) => {
           rt.TypeName,
           rt.BasePrice,
           rt.MaxGuests,
+          rt.AreaSqm,
+          rt.BedSummary,
+          rt.Description,
           r.Status,
           r.Note
         FROM dbo.Rooms AS r
@@ -533,6 +565,9 @@ router.put('/rooms/:id', requireLogin, requireAdmin, async (req, res) => {
           rt.TypeName,
           rt.BasePrice,
           rt.MaxGuests,
+          rt.AreaSqm,
+          rt.BedSummary,
+          rt.Description,
           r.Status,
           r.Note
         FROM dbo.Rooms AS r

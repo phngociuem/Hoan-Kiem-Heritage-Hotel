@@ -29,6 +29,13 @@
       <div class="content-body">
         <!-- Bo loc da tieu chi -->
         <div class="card-panel p-3 mb-4">
+          <div id="statusQuickChips" class="filter-chips mb-3" role="group" aria-label="Lọc nhanh theo trạng thái đơn">
+            <button type="button" class="filter-chip active" data-status="">Tất cả đơn</button>
+            <button type="button" class="filter-chip" data-status="Confirmed">Confirmed (Đã đặt)</button>
+            <button type="button" class="filter-chip" data-status="CheckedIn">CheckedIn (Đang ở)</button>
+            <button type="button" class="filter-chip" data-status="CheckedOut">CheckedOut (Đã trả)</button>
+            <button type="button" class="filter-chip" data-status="Cancelled">Cancelled (Đã hủy)</button>
+          </div>
           <form id="filterForm" class="row g-2 align-items-end">
             <div class="col-md-6 col-xl-3">
               <label for="filterKeyword" class="form-label small fw-medium mb-1">Từ khóa (Mã đơn / Khách / SĐT / Phòng)</label>
@@ -53,12 +60,22 @@
               </select>
             </div>
             <div class="col-md-4 col-xl-3">
+              <label for="filterBookingSource" class="form-label small fw-medium mb-1">Nguồn đặt phòng</label>
+              <select id="filterBookingSource" class="form-select form-select-sm">
+                <option value="">Tất cả nguồn</option>
+                <option value="WalkIn">Trực tiếp (Walk-in)</option>
+                <option value="Phone">Điện thoại</option>
+                <option value="Website">Website khách sạn</option>
+                <option value="OTA">Kênh OTA (Booking/Agoda...)</option>
+              </select>
+            </div>
+            <div class="col-md-6 col-xl-4">
               <label for="filterRoomType" class="form-label small fw-medium mb-1">Hạng phòng</label>
               <select id="filterRoomType" class="form-select form-select-sm">
                 <option value="">Tất cả hạng</option>
               </select>
             </div>
-            <div class="col-md-4 col-xl-3">
+            <div class="col-md-6 col-xl-4">
               <label for="filterSort" class="form-label small fw-medium mb-1">Sắp xếp</label>
               <select id="filterSort" class="form-select form-select-sm">
                 <option value="checkIn_desc">Ngày nhận (mới nhất)</option>
@@ -69,9 +86,9 @@
                 <option value="code_desc">Đơn tạo gần nhất</option>
               </select>
             </div>
-            <div class="col-12 col-xl-3 d-flex gap-2">
-              <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Tra cứu</button>
-              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm">Đặt lại</button>
+            <div class="col-12 col-xl-4 d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm flex-grow-1 text-nowrap">Tra cứu</button>
+              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm text-nowrap">Đặt lại</button>
             </div>
           </form>
         </div>
@@ -90,7 +107,7 @@
             </div>
           </div>
 
-          <div class="table-responsive">
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Danh sách đơn đặt phòng">
             <table class="table table-hover table-luxury align-middle mb-0">
               <thead class="table-light">
                 <tr>
@@ -125,7 +142,29 @@
           <h5 class="modal-title fw-bold" id="actionModalTitle">Xác nhận thao tác</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
         </div>
-        <div class="modal-body" id="actionModalBody" style="white-space: pre-line;"></div>
+        <div class="modal-body">
+          <div id="actionModalBody" style="white-space: pre-line;"></div>
+          <div id="checkoutPaymentGroup" class="d-none mt-3 pt-3 border-top">
+            <div class="small fw-semibold mb-2">Hình thức thanh toán:</div>
+            <div class="d-flex flex-column gap-2" role="radiogroup" aria-label="Hình thức thanh toán">
+              <label class="border rounded p-2 d-flex align-items-center gap-2 cursor-pointer">
+                <input type="radio" name="checkoutPaymentMethod" value="Cash" class="form-check-input mt-0" checked>
+                <span class="small"><strong>Tiền mặt</strong> (Thu trực tiếp tại quầy)</span>
+              </label>
+              <label class="border rounded p-2 d-flex align-items-center gap-2 cursor-pointer">
+                <input type="radio" name="checkoutPaymentMethod" value="Transfer" class="form-check-input mt-0">
+                <span class="small"><strong>Chuyển khoản / VietQR</strong> (Quét mã trên hóa đơn)</span>
+              </label>
+              <label class="border rounded p-2 d-flex align-items-center gap-2 cursor-pointer">
+                <input type="radio" name="checkoutPaymentMethod" value="Card" class="form-check-input mt-0">
+                <span class="small"><strong>Thẻ POS</strong> (Visa / Mastercard / Napas)</span>
+              </label>
+            </div>
+            <div class="alert alert-warning small py-2 px-3 mt-3 mb-0">
+              Khi xác nhận Check-out, hệ thống chốt thanh toán <strong>Đã thanh toán</strong> và tự động chuyển phòng sang trạng thái <strong>Cleaning (Đang dọn)</strong>.
+            </div>
+          </div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnConfirmBookingAction">Xác nhận</button>
@@ -184,23 +223,31 @@
       tbody.innerHTML = state.items
         .map((b) => {
           const meta = getBookingStatusMeta(b.Status);
-          const payment = b.Status === 'Cancelled' ? '' : b.PaymentStatus === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán';
+          const sourceMeta = getBookingSourceMeta(b.BookingSource || 'WalkIn');
+          const payLabel = b.Status === 'Cancelled' ? '' : b.PaymentStatus === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán';
+          const methodText = b.PaymentStatus === 'Paid' && b.PaymentMethod ? ` · ${getPaymentMethodLabel(b.PaymentMethod)}` : '';
           return `
             <tr>
-              <td class="fw-bold text-nowrap">${escapeHtml(b.BookingCode)}</td>
+              <td class="text-nowrap">
+                <div class="fw-bold">${escapeHtml(b.BookingCode)}</div>
+                <span class="badge ${escapeHtml(sourceMeta.badgeClass)}">${escapeHtml(sourceMeta.label)}</span>
+              </td>
               <td>
                 <div class="fw-medium">${escapeHtml(b.CustomerName)}</div>
-                <div class="small text-muted">${escapeHtml(b.CustomerPhone)}</div>
+                <div class="small text-muted tabular-nums">${escapeHtml(b.CustomerPhone)}</div>
               </td>
-              <td>${escapeHtml(b.RoomNumbers || '-')}</td>
+              <td>
+                <div class="fw-medium">${escapeHtml(b.RoomNumbers || '-')}</div>
+                <div class="small text-muted">${escapeHtml(b.GuestCount || 1)} khách</div>
+              </td>
               <td class="text-nowrap">
                 <div>${escapeHtml(formatDate(b.CheckInDate))} - ${escapeHtml(formatDate(b.CheckOutDate))}</div>
                 <div class="small text-muted">${escapeHtml(b.Nights)} đêm</div>
               </td>
-              <td class="text-end text-nowrap fw-semibold">${escapeHtml(formatVND(b.TotalAmount))}</td>
+              <td class="text-end text-nowrap fw-semibold tabular-nums">${escapeHtml(formatVND(b.TotalAmount))}</td>
               <td>
                 <span class="status-badge ${escapeHtml(meta.badgeClass)}">${escapeHtml(meta.label)}</span>
-                <div class="small text-muted mt-1">${escapeHtml(payment)}</div>
+                <div class="small text-muted mt-1">${escapeHtml(payLabel + methodText)}</div>
               </td>
               <td class="text-end text-nowrap">${actionButtons(b)}</td>
             </tr>
@@ -231,6 +278,7 @@
         fromDate: $('filterFrom').value,
         toDate: $('filterTo').value,
         status: $('filterStatus').value,
+        bookingSource: $('filterBookingSource').value,
         roomTypeId: $('filterRoomType').value,
         sort: $('filterSort').value,
         page: String(state.page),
@@ -258,7 +306,8 @@
     function openActionModal(action, booking) {
       const code = booking.BookingCode;
       const url = `/api/bookings/${booking.BookingID}`;
-      const changeStatus = (status) => apiFetch(`${url}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      const changeStatus = (status, extra = {}) =>
+        apiFetch(`${url}/status`, { method: 'PATCH', body: JSON.stringify({ status, ...extra }) });
 
       const actions = {
         checkin: {
@@ -273,10 +322,15 @@
           title: 'Xác nhận Check-out & Thanh toán',
           confirmLabel: 'Xác nhận Check-out',
           confirmClass: 'btn btn-success btn-sm',
-          question: `Check-out và thu ${formatVND(booking.TotalAmount)} cho đơn ${code}?\n`
-            + `Tiền phòng tính theo ngày trả ${formatDate(booking.CheckOutDate)}. Nếu khách trả khác ngày, hãy đóng hộp thoại này, bấm Sửa để đổi ngày trả trước.`,
-          run: () => changeStatus('CheckedOut'),
-          done: `Đã Check-out đơn ${code}.`,
+          question: `Thu ${formatVND(booking.TotalAmount)} cho đơn ${code} (${booking.CustomerName})?\n`
+            + `Tiền phòng tính theo ngày trả ${formatDate(booking.CheckOutDate)}. Nếu khách trả khác ngày, hãy đóng hộp thoại này và bấm Sửa để đổi ngày trả trước.`,
+          showPayment: true,
+          run: () => {
+            const checkedRadio = document.querySelector('input[name="checkoutPaymentMethod"]:checked');
+            const paymentMethod = checkedRadio ? checkedRadio.value : 'Cash';
+            return changeStatus('CheckedOut', { paymentMethod });
+          },
+          done: `Đã Check-out đơn ${code} và chuyển phòng sang Đang dọn.`,
         },
         cancel: {
           title: 'Xác nhận hủy đơn',
@@ -301,6 +355,14 @@
       state.pendingAction = selected;
       $('actionModalTitle').textContent = selected.title;
       $('actionModalBody').textContent = selected.question;
+
+      const payGroup = $('checkoutPaymentGroup');
+      payGroup.classList.toggle('d-none', !selected.showPayment);
+      if (selected.showPayment) {
+        const defaultRadio = document.querySelector('input[name="checkoutPaymentMethod"][value="Cash"]');
+        if (defaultRadio) defaultRadio.checked = true;
+      }
+
       const confirmBtn = $('btnConfirmBookingAction');
       confirmBtn.textContent = selected.confirmLabel;
       confirmBtn.className = selected.confirmClass;
@@ -319,6 +381,28 @@
         showToast(err.message || 'Không thể tải trang đặt phòng.', 'danger');
       }
 
+      function syncStatusChips(val) {
+        document.querySelectorAll('#statusQuickChips .filter-chip').forEach((chip) => {
+          chip.classList.toggle('active', (chip.dataset.status || '') === (val || ''));
+        });
+      }
+
+      document.getElementById('statusQuickChips').addEventListener('click', (e) => {
+        const chip = e.target.closest('button[data-status]');
+        if (!chip) return;
+        const val = chip.dataset.status || '';
+        $('filterStatus').value = val;
+        syncStatusChips(val);
+        state.page = 1;
+        loadBookings();
+      });
+
+      $('filterStatus').addEventListener('change', (e) => {
+        syncStatusChips(e.target.value);
+        state.page = 1;
+        loadBookings();
+      });
+
       $('filterForm').addEventListener('submit', (e) => {
         e.preventDefault();
         state.page = 1;
@@ -327,6 +411,7 @@
 
       $('btnResetFilters').addEventListener('click', () => {
         $('filterForm').reset();
+        syncStatusChips('');
         state.page = 1;
         loadBookings();
       });

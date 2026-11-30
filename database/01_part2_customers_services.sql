@@ -31,9 +31,17 @@ CREATE TABLE dbo.Customers (
     FullName       NVARCHAR(100)     NOT NULL,
     Phone          NVARCHAR(20)      NOT NULL CONSTRAINT UQ_Customers_Phone UNIQUE,
     Email          NVARCHAR(120)     NULL,
+    IdType         NVARCHAR(20)      NOT NULL CONSTRAINT DF_Customers_IdType DEFAULT (N'CCCD')
+                                              CONSTRAINT CK_Customers_IdType CHECK (IdType IN (N'CCCD', N'CMND', N'Passport')),
     IdentityNumber NVARCHAR(20)      NOT NULL CONSTRAINT UQ_Customers_IdentityNumber UNIQUE,
+    Nationality    NVARCHAR(60)      NOT NULL CONSTRAINT DF_Customers_Nationality DEFAULT (N'Việt Nam'),
     Address        NVARCHAR(255)     NULL,
-    CreatedAt      DATETIME2         NOT NULL CONSTRAINT DF_Customers_CreatedAt DEFAULT (SYSDATETIME())
+    CreatedAt      DATETIME2         NOT NULL CONSTRAINT DF_Customers_CreatedAt DEFAULT (SYSDATETIME()),
+    CONSTRAINT CK_Customers_IdentityFormat CHECK (
+        (IdType = N'CCCD' AND LEN(IdentityNumber) = 12 AND IdentityNumber NOT LIKE N'%[^0-9]%' COLLATE Latin1_General_BIN2)
+        OR (IdType = N'CMND' AND LEN(IdentityNumber) = 9 AND IdentityNumber NOT LIKE N'%[^0-9]%' COLLATE Latin1_General_BIN2)
+        OR (IdType = N'Passport' AND LEN(IdentityNumber) BETWEEN 6 AND 15 AND IdentityNumber NOT LIKE N'%[^0-9A-Za-z]%' COLLATE Latin1_General_BIN2)
+    )
 );
 GO
 
@@ -61,34 +69,34 @@ GO
 -- Luu y cho Phan 3 & Q10: 3 khach hang cuoi (ID 23, 24, 25)
 -- KHONG duoc gan don dat phong nao de phuc vu cau truy van Q10.
 -- ============================================================
-INSERT INTO dbo.Customers (FullName, Phone, Email, IdentityNumber, Address)
+INSERT INTO dbo.Customers (FullName, Phone, Email, IdType, IdentityNumber, Nationality, Address)
 VALUES
-    (N'Nguyễn Văn Hùng',       N'0912345601', N'hung.nguyen@gmail.com',     N'001088001234', N'Số 24 Hàng Bông, Hoàn Kiếm, Hà Nội'),
-    (N'Trần Thị Mai Anh',      N'0983456702', N'maianh.tran@gmail.com',     N'001192004567', N'Số 15 Phố Huế, Hai Bà Trưng, Hà Nội'),
-    (N'Lê Quang Minh',         N'0904567803', N'quangminh.le@outlook.com',  N'079085012345', N'118 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh'),
-    (N'Phạm Thị Hương Giang',  N'0915678904', N'huonggiang.pham@gmail.com', N'031195007891', N'42 Lạch Tray, Ngô Quyền, Hải Phòng'),
-    (N'Hoàng Đức Thắng',       N'0976789005', N'thang.hoang@yahoo.com',     N'001090015678', N'88 Xuân Thủy, Cầu Giấy, Hà Nội'),
-    (N'Vũ Thu Phương',         N'0937890106', N'thuphuong.vu@gmail.com',    N'048196003456', N'56 Bạch Đằng, Hải Châu, Đà Nẵng'),
-    (N'Đặng Quốc Bảo',         N'0948901207', N'quocbao.dang@gmail.com',    N'079091023456', N'205 Điện Biên Phủ, Bình Thạnh, TP. Hồ Chí Minh'),
-    (N'Bùi Thị Ngọc Lan',      N'0969012308', N'ngoclan.bui@gmail.com',     N'022189009876', N'12 Lê Thánh Tông, Hạ Long, Quảng Ninh'),
-    (N'Đỗ Mạnh Cường',         N'0912112209', N'manhcuong.do@gmail.com',    N'001083006543', N'Số 7 Đào Tấn, Ba Đình, Hà Nội'),
-    (N'Ngô Thị Thanh Tâm',     N'0983223310', N'thanhtam.ngo@gmail.com',    N'027194008765', N'90 Nguyễn Văn Cừ, TP. Bắc Ninh, Bắc Ninh'),
-    (N'Dương Văn Khoa',        N'0904334411', N'khoa.duong@company.vn',     N'040087011223', N'35 Quang Trung, TP. Vinh, Nghệ An'),
-    (N'Lý Minh Tuấn',          N'0915445512', N'minhtuan.ly@gmail.com',     N'092093004455', N'14 Hòa Bình, Ninh Kiều, Cần Thơ'),
-    (N'Nguyễn Thị Kim Dung',   N'0976556613', N'kimdung.nguyen@gmail.com',  N'001186007788', N'62 Nguyễn Chí Thanh, Đống Đa, Hà Nội'),
-    (N'Trịnh Văn Hải',         N'0937667714', N'hai.trinh@gmail.com',       N'036091009900', N'19 Trần Hưng Đạo, TP. Nam Định, Nam Định'),
-    (N'Phan Thị Hồng Nhung',   N'0948778815', N'hongnhung.phan@gmail.com',  N'046197002211', N'28 Lê Lợi, TP. Huế, Thừa Thiên Huế'),
-    (N'Tạ Hoàng Long',         N'0969889916', N'hoanglong.ta@gmail.com',    N'001094013344', N'105 Láng Hạ, Đống Đa, Hà Nội'),
-    (N'Cao Thị Bích Ngọc',     N'0912990017', N'bichngoc.cao@gmail.com',    N'079198014455', N'72 Hai Bà Trưng, Quận 3, TP. Hồ Chí Minh'),
-    (N'Phan Văn Trọng',        N'0983101118', N'trong.phan@gmail.com',      N'038084005566', N'45 Đại lộ Lê Lợi, TP. Thanh Hóa, Thanh Hóa'),
-    (N'Chu Thị Thu Thảo',      N'0904212219', NULL,                         N'001175006677', N'Số 9 Hàng Đào, Hoàn Kiếm, Hà Nội'),
-    (N'Trương Anh Đức',        N'0915323320', N'anhduc.truong@gmail.com',   N'030095007799', N'110 Trần Phú, TP. Hải Dương, Hải Dương'),
-    (N'Lương Thị Mỹ Linh',     N'0976434421', NULL,                         N'024193008811', N'33 Xương Giang, TP. Bắc Giang, Bắc Giang'),
-    (N'Mai Xuân Trường',       N'0937545522', N'xuantruong.mai@gmail.com',  N'001089019922', N'51 Nguyễn Trãi, Thanh Xuân, Hà Nội'),
+    (N'Nguyễn Văn Hùng',       N'0912345601', N'hung.nguyen@gmail.com',     N'CCCD',     N'001088001234', N'Việt Nam', N'Số 24 Hàng Bông, Hoàn Kiếm, Hà Nội'),
+    (N'Trần Thị Mai Anh',      N'0983456702', N'maianh.tran@gmail.com',     N'CCCD',     N'001192004567', N'Việt Nam', N'Số 15 Phố Huế, Hai Bà Trưng, Hà Nội'),
+    (N'Lê Quang Minh',         N'0904567803', N'quangminh.le@outlook.com',  N'CCCD',     N'079085012345', N'Việt Nam', N'118 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh'),
+    (N'Phạm Thị Hương Giang',  N'0915678904', N'huonggiang.pham@gmail.com', N'CCCD',     N'031195007891', N'Việt Nam', N'42 Lạch Tray, Ngô Quyền, Hải Phòng'),
+    (N'Hoàng Đức Thắng',       N'0976789005', N'thang.hoang@yahoo.com',     N'CCCD',     N'001090015678', N'Việt Nam', N'88 Xuân Thủy, Cầu Giấy, Hà Nội'),
+    (N'Claire Moreau',         N'0937890106', N'claire.moreau@orange.fr',   N'Passport', N'FR8924103',    N'Pháp',     N'Paris, Pháp (Lưu trú du lịch Phố Cổ)'),
+    (N'Đặng Quốc Bảo',         N'0948901207', N'quocbao.dang@gmail.com',    N'CCCD',     N'079091023456', N'Việt Nam', N'205 Điện Biên Phủ, Bình Thạnh, TP. Hồ Chí Minh'),
+    (N'Bùi Thị Ngọc Lan',      N'0969012308', N'ngoclan.bui@gmail.com',     N'CCCD',     N'022189009876', N'Việt Nam', N'12 Lê Thánh Tông, Hạ Long, Quảng Ninh'),
+    (N'Đỗ Mạnh Cường',         N'0912112209', N'manhcuong.do@gmail.com',    N'CCCD',     N'001083006543', N'Việt Nam', N'Số 7 Đào Tấn, Ba Đình, Hà Nội'),
+    (N'Ngô Thị Thanh Tâm',     N'0983223310', N'thanhtam.ngo@gmail.com',    N'CCCD',     N'027194008765', N'Việt Nam', N'90 Nguyễn Văn Cừ, TP. Bắc Ninh, Bắc Ninh'),
+    (N'Dương Văn Khoa',        N'0904334411', N'khoa.duong@company.vn',     N'CCCD',     N'040087011223', N'Việt Nam', N'35 Quang Trung, TP. Vinh, Nghệ An'),
+    (N'Kenji Takahashi',       N'0915445512', N'kenji.t@jp-travel.jp',      N'Passport', N'JP7451829',    N'Nhật Bản', N'Tokyo, Nhật Bản (Công tác tại Hà Nội)'),
+    (N'Nguyễn Thị Kim Dung',   N'0976556613', N'kimdung.nguyen@gmail.com',  N'CCCD',     N'001186007788', N'Việt Nam', N'62 Nguyễn Chí Thanh, Đống Đa, Hà Nội'),
+    (N'Trịnh Văn Hải',         N'0937667714', N'hai.trinh@gmail.com',       N'CCCD',     N'036091009900', N'Việt Nam', N'19 Trần Hưng Đạo, TP. Nam Định, Nam Định'),
+    (N'Phan Thị Hồng Nhung',   N'0948778815', N'hongnhung.phan@gmail.com',  N'CCCD',     N'046197002211', N'Việt Nam', N'28 Lê Lợi, TP. Huế, Thừa Thiên Huế'),
+    (N'Tạ Hoàng Long',         N'0969889916', N'hoanglong.ta@gmail.com',    N'CCCD',     N'001094013344', N'Việt Nam', N'105 Láng Hạ, Đống Đa, Hà Nội'),
+    (N'Park Ji-hoon',          N'0912990017', N'jihoon.park@naver.com',     N'Passport', N'KR5192046',    N'Hàn Quốc', N'Seoul, Hàn Quốc (Du lịch Hà Nội)'),
+    (N'Phan Văn Trọng',        N'0983101118', N'trong.phan@gmail.com',      N'CCCD',     N'038084005566', N'Việt Nam', N'45 Đại lộ Lê Lợi, TP. Thanh Hóa, Thanh Hóa'),
+    (N'Chu Thị Thu Thảo',      N'0904212219', NULL,                         N'CCCD',     N'001175006677', N'Việt Nam', N'Số 9 Hàng Đào, Hoàn Kiếm, Hà Nội'),
+    (N'Trương Anh Đức',        N'0915323320', N'anhduc.truong@gmail.com',   N'CCCD',     N'030095007799', N'Việt Nam', N'110 Trần Phú, TP. Hải Dương, Hải Dương'),
+    (N'Lương Thị Mỹ Linh',     N'0976434421', NULL,                         N'CCCD',     N'024193008811', N'Việt Nam', N'33 Xương Giang, TP. Bắc Giang, Bắc Giang'),
+    (N'Oliver Bennett',        N'0937545522', N'o.bennett@ukmail.co.uk',    N'Passport', N'GB6309481',    N'Anh',      N'London, Anh (Nghỉ dưỡng Phố Cổ)'),
     -- 3 khach hang cuoi (ID 23, 24, 25) chua tung dat phong (phuc vu cau Q10)
-    (N'Võ Thành Đạt',          N'0948656623', N'thanhdat.vo@gmail.com',     N'077096003322', N'64 Thùy Vân, TP. Vũng Tàu, Bà Rịa - Vũng Tàu'),
-    (N'Đinh Thị Quỳnh Trang',  N'0969767724', N'quynhtrang.dinh@gmail.com', N'037199004433', N'20 Tràng An, TP. Ninh Bình, Ninh Bình'),
-    (N'Hồ Gia Huy',            N'0913878825', N'giahuy.ho@gmail.com',       N'079097015544', N'89 Phan Xích Long, Phú Nhuận, TP. Hồ Chí Minh');
+    (N'Võ Thành Đạt',          N'0948656623', N'thanhdat.vo@gmail.com',     N'CCCD',     N'077096003322', N'Việt Nam', N'64 Thùy Vân, TP. Vũng Tàu, Bà Rịa - Vũng Tàu'),
+    (N'Đinh Thị Quỳnh Trang',  N'0969767724', N'quynhtrang.dinh@gmail.com', N'CCCD',     N'037199004433', N'Việt Nam', N'20 Tràng An, TP. Ninh Bình, Ninh Bình'),
+    (N'Hồ Gia Huy',            N'0913878825', N'giahuy.ho@gmail.com',       N'CCCD',     N'079097015544', N'Việt Nam', N'89 Phan Xích Long, Phú Nhuận, TP. Hồ Chí Minh');
 GO
 
 -- ============================================================

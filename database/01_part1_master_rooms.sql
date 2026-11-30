@@ -60,6 +60,8 @@ CREATE TABLE dbo.RoomTypes (
     TypeName    NVARCHAR(60)      NOT NULL CONSTRAINT UQ_RoomTypes_TypeName UNIQUE,
     BasePrice   DECIMAL(12,2)     NOT NULL CONSTRAINT CK_RoomTypes_BasePrice CHECK (BasePrice > 0),
     MaxGuests   INT               NOT NULL CONSTRAINT CK_RoomTypes_MaxGuests CHECK (MaxGuests BETWEEN 1 AND 20),
+    AreaSqm     INT               NOT NULL CONSTRAINT CK_RoomTypes_AreaSqm CHECK (AreaSqm BETWEEN 10 AND 500),
+    BedSummary  NVARCHAR(60)      NOT NULL,
     Description NVARCHAR(255)     NULL
 );
 GO
@@ -86,13 +88,13 @@ VALUES
     (N'letan4', N'$2a$10$cZTOYsqgJDU/ba6oy.FMfuNsQhRdCuYt5e6M1ilgztDV3VizYKsCe', N'Trần Thu Hà',                 N'Staff', 1);
 GO
 
-INSERT INTO dbo.RoomTypes (TypeName, BasePrice, MaxGuests, Description)
+INSERT INTO dbo.RoomTypes (TypeName, BasePrice, MaxGuests, AreaSqm, BedSummary, Description)
 VALUES
-    (N'Standard Phố Cổ',    850000.00,  2, N'Phòng tiêu chuẩn 22m2, 1 giường Queen, phù hợp khách công tác và cặp đôi'),
-    (N'Superior Cửa Sổ',    1150000.00, 2, N'Phòng 26m2 có cửa sổ nhìn ra phố Hàng Trống, gồm ăn sáng'),
-    (N'Deluxe View Hồ',     1650000.00, 3, N'Phòng 32m2 có ban công hướng Hồ Hoàn Kiếm, gồm buffet sáng'),
-    (N'Family Suite',       2400000.00, 4, N'Phòng gia đình 42m2 với 2 giường lớn và khu tiếp khách riêng'),
-    (N'Heritage Executive', 3600000.00, 4, N'Phòng 50m2 ở tầng 4, có phòng khách riêng và bồn tắm đá');
+    (N'Standard Phố Cổ',    850000.00,  2, 22, N'1 giường Queen',                  N'Phòng tiêu chuẩn 22m2, 1 giường Queen, phù hợp khách công tác và cặp đôi'),
+    (N'Superior Cửa Sổ',    1150000.00, 2, 26, N'1 giường Queen hoặc 2 giường Twin', N'Phòng 26m2 có cửa sổ nhìn ra phố Hàng Trống, gồm ăn sáng'),
+    (N'Deluxe View Hồ',     1650000.00, 3, 32, N'1 giường King + Ban công',         N'Phòng 32m2 có ban công hướng Hồ Hoàn Kiếm, gồm buffet sáng'),
+    (N'Family Suite',       2400000.00, 4, 42, N'2 giường lớn (1 King + 1 Queen)',  N'Phòng gia đình 42m2 với 2 giường lớn và khu tiếp khách riêng'),
+    (N'Heritage Executive', 3600000.00, 4, 50, N'1 giường Super King + Phòng khách', N'Phòng 50m2 ở tầng 4, có phòng khách riêng và bồn tắm đá');
 GO
 
 -- 20 phong tren 4 tang (101-405). Phong 404 va 405 khong gan don de test truy van Q11.
@@ -152,6 +154,8 @@ SELECT
     rt.TypeName,
     rt.BasePrice,
     rt.MaxGuests,
+    rt.AreaSqm,
+    rt.BedSummary,
     r.Status,
     r.Note
 FROM dbo.Rooms AS r

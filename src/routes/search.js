@@ -60,6 +60,9 @@ router.get('/rooms/available', requireLogin, async (req, res) => {
           rt.TypeName,
           rt.BasePrice,
           rt.MaxGuests,
+          rt.AreaSqm,
+          rt.BedSummary,
+          rt.Description,
           r.Status
         FROM dbo.Rooms AS r
         INNER JOIN dbo.RoomTypes AS rt

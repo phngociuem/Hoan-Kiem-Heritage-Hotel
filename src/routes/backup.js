@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { sql, getPool } = require('../config/db');
+const { sql, getPool, resetPool } = require('../config/db');
 const { requireLogin, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -137,15 +137,17 @@ async function listSqlDirBakFiles(pool, sqlDir) {
     }
   }
 
-  return bakNames.map((fileName) => {
-    const meta = metaByFileName.get(fileName) || {};
-    return {
-      fileName,
-      sizeBytes: meta.sizeBytes || 0,
-      createdAt: meta.createdAt || new Date().toISOString(),
-      location: 'sql-server',
-    };
-  });
+  return bakNames
+    .filter((fileName) => metaByFileName.has(fileName) || /^hotel_\d{8}_\d{6}\.bak$/i.test(fileName))
+    .map((fileName) => {
+      const meta = metaByFileName.get(fileName) || {};
+      return {
+        fileName,
+        sizeBytes: meta.sizeBytes || 0,
+        createdAt: meta.createdAt || new Date().toISOString(),
+        location: 'sql-server',
+      };
+    });
 }
 
 // POST /api/backup/create - Tao ban sao luu .bak (chi Admin)
@@ -186,8 +188,8 @@ router.post('/backup/create', requireLogin, requireAdmin, async (req, res) => {
       }
 
       // Neu chay qua Docker/may khac khien file khong xuat hien trong thu muc backup/ tren may Node,
-      // ghi them vao DefaultBackupPath de GET /list va POST /restore doc duoc dong bo
-      if (!fs.existsSync(localFilePath) && defaultBackupPath) {
+      // ghi them vao DefaultBackupPath de GET /list va POST /restore doc duoc dong bo (tranh ghi trung neu da fallback)
+      if (location === 'local' && !fs.existsSync(localFilePath) && defaultBackupPath) {
         usedPath = joinSqlDir(defaultBackupPath, fileName);
         location = 'sql-server';
         await pool
@@ -286,6 +288,7 @@ router.get('/backup/list', requireLogin, requireAdmin, async (req, res) => {
 // POST /api/backup/restore - Khoi phuc CSDL tu file .bak (chi Admin, chan Path Traversal)
 router.post('/backup/restore', requireLogin, requireAdmin, async (req, res) => {
   let masterPool = null;
+  let enteredSingleUser = false;
   try {
     const fileName = typeof req.body.fileName === 'string' ? req.body.fileName : '';
     if (!isSafeBackupFileName(fileName)) {
@@ -322,6 +325,7 @@ router.post('/backup/restore', requireLogin, requireAdmin, async (req, res) => {
     masterPool = await new sql.ConnectionPool(buildMasterDbConfig()).connect();
 
     // Ngat ket noi mo toi DB dich, RESTORE WITH REPLACE va mo lai MULTI_USER an toan
+    enteredSingleUser = true;
     await masterPool
       .request()
       .input('DbName', sql.NVarChar(128), dbName)
@@ -358,6 +362,9 @@ router.post('/backup/restore', requireLogin, requireAdmin, async (req, res) => {
     console.error('Restore backup error:', err);
     return res.status(500).json({ error: 'Khôi phục cơ sở dữ liệu thất bại.' });
   } finally {
+    if (enteredSingleUser) {
+      await resetPool();
+    }
     if (masterPool) {
       try {
         await masterPool.close();

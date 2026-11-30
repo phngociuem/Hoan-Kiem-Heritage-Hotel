@@ -119,7 +119,7 @@
         <!-- PHAN TIM KIEM VA LOC -->
         <section class="card-panel p-3 mb-4" aria-label="Tìm kiếm và lọc khách hàng">
           <form id="filterForm" class="row g-2 align-items-end">
-            <div class="col-lg-5 col-md-6">
+            <div class="col-lg-4 col-md-6">
               <label for="filterKeyword" class="form-label small fw-medium mb-1">Từ khóa tìm kiếm</label>
               <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white text-muted" aria-hidden="true">
@@ -132,7 +132,7 @@
                   type="text"
                   id="filterKeyword"
                   class="form-control"
-                  placeholder="Nhập họ tên, số điện thoại hoặc số CCCD..."
+                  placeholder="Nhập họ tên, SĐT, số giấy tờ hoặc quốc tịch..."
                 >
               </div>
             </div>
@@ -140,10 +140,11 @@
             <div class="col-lg-2 col-md-3 col-sm-6">
               <label for="filterSearchField" class="form-label small fw-medium mb-1">Tìm theo</label>
               <select id="filterSearchField" class="form-select form-select-sm">
-                <option value="all">Tên, SĐT &amp; CCCD</option>
+                <option value="all">Tất cả trường</option>
                 <option value="name">Tên khách hàng</option>
                 <option value="phone">Số điện thoại</option>
-                <option value="cccd">Số CCCD</option>
+                <option value="cccd">Số CCCD / Hộ chiếu</option>
+                <option value="nationality">Quốc tịch</option>
               </select>
             </div>
 
@@ -159,9 +160,9 @@
               </select>
             </div>
 
-            <div class="col-lg-2 col-12 d-flex gap-2">
-              <button type="submit" class="btn btn-hk-primary btn-sm flex-grow-1">Tìm kiếm</button>
-              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm">Làm mới</button>
+            <div class="col-lg-3 col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-hk-primary btn-sm flex-grow-1 text-nowrap">Tìm kiếm</button>
+              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm text-nowrap">Làm mới</button>
             </div>
           </form>
         </section>
@@ -180,7 +181,7 @@
             </div>
           </div>
 
-          <div class="table-responsive">
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Bảng danh sách khách hàng">
             <table class="table table-hover table-luxury mb-0">
               <thead>
                 <tr>
@@ -189,7 +190,7 @@
                   <th>Họ và tên</th>
                   <th>Số điện thoại</th>
                   <th>Email</th>
-                  <th>CCCD</th>
+                  <th>Giấy tờ &amp; Quốc tịch</th>
                   <th>Địa chỉ</th>
                   <th>Ngày tạo</th>
                   <th class="text-end">Thao tác</th>
@@ -265,18 +266,60 @@
             </div>
 
             <div class="col-md-6">
-              <label for="custIdentityInput" class="form-label small fw-semibold">
-                Số CCCD / CMND <span class="text-danger">*</span>
+              <label for="custNationalityInput" class="form-label small fw-semibold">
+                Quốc tịch <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="custNationalityInput"
+                class="form-control"
+                list="nationalitySuggestions"
+                maxlength="60"
+                required
+                value="Việt Nam"
+                placeholder="Ví dụ: Việt Nam, Hàn Quốc..."
+              >
+              <datalist id="nationalitySuggestions">
+                <option value="Việt Nam"></option>
+                <option value="Hàn Quốc"></option>
+                <option value="Nhật Bản"></option>
+                <option value="Hoa Kỳ"></option>
+                <option value="Anh"></option>
+                <option value="Pháp"></option>
+                <option value="Úc"></option>
+                <option value="Singapore"></option>
+                <option value="Trung Quốc"></option>
+                <option value="Thái Lan"></option>
+              </datalist>
+              <div class="invalid-feedback" id="errNationality"></div>
+            </div>
+
+            <div class="col-md-4">
+              <label for="custIdTypeSelect" class="form-label small fw-semibold">
+                Loại giấy tờ <span class="text-danger">*</span>
+              </label>
+              <select id="custIdTypeSelect" class="form-select" required>
+                <option value="CCCD">CCCD (12 số)</option>
+                <option value="CMND">CMND (9 số)</option>
+                <option value="Passport">Hộ chiếu</option>
+              </select>
+              <div class="invalid-feedback" id="errIdType"></div>
+            </div>
+
+            <div class="col-md-8">
+              <label for="custIdentityInput" id="custIdentityLabel" class="form-label small fw-semibold">
+                Số CCCD <span class="text-danger">*</span>
               </label>
               <input
                 type="text"
                 id="custIdentityInput"
                 class="form-control"
-                maxlength="12"
+                maxlength="20"
                 inputmode="numeric"
                 required
-                placeholder="Từ 9 đến 12 chữ số"
+                placeholder="Đúng 12 chữ số"
               >
+              <div class="form-text small" id="custIdentityHint">Căn cước công dân Việt Nam gồm đúng 12 chữ số.</div>
               <div class="invalid-feedback" id="errIdentityNumber"></div>
             </div>
 
@@ -386,7 +429,7 @@
 
     function formatDateTimeVN(value) {
       if (!value) return '-';
-      const d = new Date(value);
+      const d = new Date(String(value).replace(' ', 'T'));
       if (Number.isNaN(d.getTime())) return String(value);
       return d.toLocaleString('vi-VN', {
         day: '2-digit',
@@ -399,7 +442,7 @@
 
     function formatDateVN(value) {
       if (!value) return '-';
-      const d = new Date(value);
+      const d = new Date(String(value).replace(' ', 'T'));
       if (Number.isNaN(d.getTime())) return String(value);
       return d.toLocaleDateString('vi-VN');
     }
@@ -526,6 +569,12 @@
             ? `<div class="small text-muted address-truncate" title="${escapeHtml(addressText)}">${escapeHtml(addressText)}</div>`
             : '<span class="small text-muted fst-italic">-</span>';
 
+          const idType = c.IdType || 'CCCD';
+          const idBadgeClass = idType === 'Passport'
+            ? 'bg-info-subtle text-info-emphasis border-info-subtle'
+            : 'bg-light text-secondary border';
+          const nationalityText = c.Nationality || 'Việt Nam';
+
           return `
             <tr>
               <td class="text-center text-muted small">${stt}</td>
@@ -536,12 +585,21 @@
                   <span class="fw-semibold text-dark text-nowrap">${escapeHtml(c.FullName)}</span>
                 </div>
               </td>
-              <td class="text-nowrap">${escapeHtml(c.Phone)}</td>
+              <td class="text-nowrap tabular-nums">${escapeHtml(c.Phone)}</td>
               <td>${emailHtml}</td>
-              <td><code>${escapeHtml(c.IdentityNumber)}</code></td>
+              <td class="text-nowrap">
+                <div class="d-flex align-items-center gap-1">
+                  <span class="badge border ${idBadgeClass}">${escapeHtml(idType)}</span>
+                  <code>${escapeHtml(c.IdentityNumber)}</code>
+                </div>
+                <div class="small text-muted">${escapeHtml(nationalityText)}</div>
+              </td>
               <td>${addressHtml}</td>
               <td class="small text-muted text-nowrap">${escapeHtml(formatDateTimeVN(c.CreatedAt))}</td>
               <td class="text-end text-nowrap">
+                <a href="/booking-form.html?customerId=${encodeURIComponent(c.CustomerID)}" class="btn btn-hk-gold btn-sm">
+                  + Đặt phòng
+                </a>
                 <button type="button" class="btn btn-outline-secondary btn-sm btn-detail-cust" data-id="${escapeHtml(c.CustomerID)}">
                   Chi tiết
                 </button>
@@ -608,10 +666,39 @@
     const FIELD_MAP = {
       fullName: { inputId: 'custFullNameInput', errId: 'errFullName' },
       phone: { inputId: 'custPhoneInput', errId: 'errPhone' },
+      idType: { inputId: 'custIdTypeSelect', errId: 'errIdType' },
       identityNumber: { inputId: 'custIdentityInput', errId: 'errIdentityNumber' },
+      nationality: { inputId: 'custNationalityInput', errId: 'errNationality' },
       email: { inputId: 'custEmailInput', errId: 'errEmail' },
       address: { inputId: 'custAddressInput', errId: 'errAddress' },
     };
+
+    function syncIdentityFieldByType() {
+      const idType = document.getElementById('custIdTypeSelect').value || 'CCCD';
+      const labelEl = document.getElementById('custIdentityLabel');
+      const inputEl = document.getElementById('custIdentityInput');
+      const hintEl = document.getElementById('custIdentityHint');
+
+      if (idType === 'Passport') {
+        labelEl.innerHTML = 'Số hộ chiếu (Passport) <span class="text-danger">*</span>';
+        inputEl.placeholder = '6–15 ký tự chữ hoa hoặc số (VD: P1234567)';
+        inputEl.setAttribute('inputmode', 'text');
+        inputEl.maxLength = 15;
+        hintEl.textContent = 'Hộ chiếu quốc tế: 6–15 ký tự chữ cái viết hoa và chữ số, không dấu cách.';
+      } else if (idType === 'CMND') {
+        labelEl.innerHTML = 'Số CMND <span class="text-danger">*</span>';
+        inputEl.placeholder = 'Đúng 9 chữ số';
+        inputEl.setAttribute('inputmode', 'numeric');
+        inputEl.maxLength = 9;
+        hintEl.textContent = 'Chứng minh nhân dân cũ gồm đúng 9 chữ số.';
+      } else {
+        labelEl.innerHTML = 'Số CCCD <span class="text-danger">*</span>';
+        inputEl.placeholder = 'Đúng 12 chữ số';
+        inputEl.setAttribute('inputmode', 'numeric');
+        inputEl.maxLength = 12;
+        hintEl.textContent = 'Căn cước công dân Việt Nam gồm đúng 12 chữ số.';
+      }
+    }
 
     function clearFormErrors() {
       document.getElementById('customerFormAlert').classList.add('d-none');
@@ -643,8 +730,18 @@
         setFieldError('phone', 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng 0.');
         valid = false;
       }
-      if (!/^\d{9,12}$/.test(payload.identityNumber)) {
-        setFieldError('identityNumber', 'Số CCCD phải gồm từ 9 đến 12 chữ số.');
+      if (!payload.nationality || payload.nationality.length > 60) {
+        setFieldError('nationality', 'Vui lòng nhập quốc tịch (1–60 ký tự).');
+        valid = false;
+      }
+      if (payload.idType === 'CCCD' && !/^\d{12}$/.test(payload.identityNumber)) {
+        setFieldError('identityNumber', 'Số CCCD phải gồm đúng 12 chữ số.');
+        valid = false;
+      } else if (payload.idType === 'CMND' && !/^\d{9}$/.test(payload.identityNumber)) {
+        setFieldError('identityNumber', 'Số CMND phải gồm đúng 9 chữ số.');
+        valid = false;
+      } else if (payload.idType === 'Passport' && !/^[A-Z0-9]{6,15}$/.test(payload.identityNumber)) {
+        setFieldError('identityNumber', 'Số hộ chiếu phải gồm 6–15 ký tự chữ in hoa hoặc số.');
         valid = false;
       }
       if (payload.email && (payload.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email))) {
@@ -660,6 +757,7 @@
     }
 
     function openCustomerModal(customer = null) {
+      resetFormValidation(document.getElementById('customerForm'));
       clearFormErrors();
 
       if (customer) {
@@ -669,7 +767,9 @@
         document.getElementById('customerIdInput').value = customer.CustomerID;
         document.getElementById('custFullNameInput').value = customer.FullName || '';
         document.getElementById('custPhoneInput').value = customer.Phone || '';
+        document.getElementById('custIdTypeSelect').value = customer.IdType || 'CCCD';
         document.getElementById('custIdentityInput').value = customer.IdentityNumber || '';
+        document.getElementById('custNationalityInput').value = customer.Nationality || 'Việt Nam';
         document.getElementById('custEmailInput').value = customer.Email || '';
         document.getElementById('custAddressInput').value = customer.Address || '';
       } else {
@@ -679,11 +779,14 @@
         document.getElementById('customerIdInput').value = '';
         document.getElementById('custFullNameInput').value = '';
         document.getElementById('custPhoneInput').value = '';
+        document.getElementById('custIdTypeSelect').value = 'CCCD';
         document.getElementById('custIdentityInput').value = '';
+        document.getElementById('custNationalityInput').value = 'Việt Nam';
         document.getElementById('custEmailInput').value = '';
         document.getElementById('custAddressInput').value = '';
       }
 
+      syncIdentityFieldByType();
       customerModal.show();
     }
 
@@ -753,16 +856,19 @@
         } else {
           const rowsHtml = bookings
             .map(
-              (b) => `
+              (b) => {
+                const payText = b.PaymentStatus === 'Paid' ? 'Đã thanh toán' : b.PaymentStatus === 'Unpaid' ? 'Chưa thanh toán' : (b.PaymentStatus || '-');
+                return `
               <tr>
                 <td class="fw-semibold">${escapeHtml(b.BookingCode)}</td>
                 <td>${escapeHtml(formatDateVN(b.CheckInDate))}</td>
                 <td>${escapeHtml(formatDateVN(b.CheckOutDate))}</td>
                 <td>${getBookingStatusBadge(b.Status)}</td>
-                <td class="small">${escapeHtml(b.PaymentStatus || '-')}</td>
-                <td class="text-end fw-semibold">${escapeHtml(formatVND(b.TotalAmount))}</td>
+                <td class="small">${escapeHtml(payText)}</td>
+                <td class="text-end fw-semibold tabular-nums">${escapeHtml(formatVND(b.TotalAmount))}</td>
               </tr>
-            `
+            `;
+              }
             )
             .join('');
 
@@ -785,13 +891,30 @@
           `;
         }
 
+        const totalOrders = spending ? Number(spending.totalBookings || 0) : bookings.length;
+        const totalSpent = spending ? Number(spending.totalSpent || 0) : 0;
+        let loyaltyBadge = '<span class="badge bg-light text-secondary border">Khách mới</span>';
+        if (totalOrders >= 3 || totalSpent >= 10000000) {
+          loyaltyBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Khách thân thiết (VIP)</span>';
+        } else if (totalOrders >= 1) {
+          loyaltyBadge = '<span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">Khách quay lại</span>';
+        }
+
         bodyEl.innerHTML = `
-          <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
-            <span class="cust-avatar cust-avatar-lg" aria-hidden="true">${escapeHtml(getInitials(c.FullName))}</span>
-            <div>
-              <h6 class="fw-bold mb-0">${escapeHtml(c.FullName)}</h6>
-              <div class="small text-muted">Mã khách hàng: <span class="code-badge code-badge-kh">${escapeHtml(formatCode('KH', c.CustomerID))}</span></div>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <span class="cust-avatar cust-avatar-lg" aria-hidden="true">${escapeHtml(getInitials(c.FullName))}</span>
+              <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <h6 class="fw-bold mb-0">${escapeHtml(c.FullName)}</h6>
+                  ${loyaltyBadge}
+                </div>
+                <div class="small text-muted">Mã khách hàng: <span class="code-badge code-badge-kh">${escapeHtml(formatCode('KH', c.CustomerID))}</span></div>
+              </div>
             </div>
+            <a href="/booking-form.html?customerId=${encodeURIComponent(c.CustomerID)}" class="btn btn-hk-gold btn-sm">
+              + Đặt phòng cho khách này
+            </a>
           </div>
 
           <div class="row g-3 mb-3">
@@ -799,7 +922,8 @@
               <div class="detail-section h-100">
                 <div class="detail-section-title">Thông tin cá nhân</div>
                 <div class="small mb-1"><strong>Họ và tên:</strong> ${escapeHtml(c.FullName)}</div>
-                <div class="small mb-1"><strong>Số CCCD:</strong> <code>${escapeHtml(c.IdentityNumber)}</code></div>
+                <div class="small mb-1"><strong>Loại giấy tờ:</strong> ${escapeHtml(c.IdType || 'CCCD')} &mdash; <code>${escapeHtml(c.IdentityNumber)}</code></div>
+                <div class="small mb-1"><strong>Quốc tịch:</strong> ${escapeHtml(c.Nationality || 'Việt Nam')}</div>
                 <div class="small"><strong>Ngày tạo hồ sơ:</strong> ${escapeHtml(formatDateTimeVN(c.CreatedAt))}</div>
               </div>
             </div>
@@ -835,10 +959,16 @@
 
       // Xoa loi field ngay khi nguoi dung nhap sua
       Object.values(FIELD_MAP).forEach(({ inputId, errId }) => {
-        document.getElementById(inputId).addEventListener('input', () => {
-          document.getElementById(inputId).classList.remove('is-invalid');
+        const el = document.getElementById(inputId);
+        const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(eventName, () => {
+          el.classList.remove('is-invalid');
           document.getElementById(errId).textContent = '';
         });
+      });
+
+      document.getElementById('custIdTypeSelect').addEventListener('change', () => {
+        syncIdentityFieldByType();
       });
 
       try {
@@ -927,10 +1057,17 @@
         clearFormErrors();
 
         const customerId = document.getElementById('customerIdInput').value;
+        const idType = document.getElementById('custIdTypeSelect').value || 'CCCD';
+        let rawIdentity = document.getElementById('custIdentityInput').value.trim();
+        if (idType === 'Passport') {
+          rawIdentity = rawIdentity.toUpperCase();
+        }
         const payload = {
           fullName: document.getElementById('custFullNameInput').value.trim(),
           phone: document.getElementById('custPhoneInput').value.trim(),
-          identityNumber: document.getElementById('custIdentityInput').value.trim(),
+          idType,
+          identityNumber: rawIdentity,
+          nationality: document.getElementById('custNationalityInput').value.trim() || 'Việt Nam',
           email: document.getElementById('custEmailInput').value.trim(),
           address: document.getElementById('custAddressInput').value.trim(),
         };

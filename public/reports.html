@@ -69,7 +69,7 @@
           </nav>
           <h1 class="h5 fw-bold mb-0 text-dark">Báo cáo Doanh thu &amp; Phân tích Kinh doanh</h1>
           <div class="small text-muted">
-            Tổng hợp từ <code>dbo.vw_RevenueSummary</code> và <code>sp_GetRevenueReport</code> · Đơn vị: <strong>VNĐ</strong> · Mốc ngày nhận phòng (<code>CheckInDate</code>) · Loại trừ đơn <code>Cancelled</code>
+            Số liệu tổng hợp các đơn lưu trú hợp lệ (tính theo ngày nhận phòng, trừ đơn đã hủy) · Đơn vị: <strong>VNĐ</strong>
           </div>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -79,13 +79,25 @@
           <a href="/bookings.html" class="btn btn-outline-primary btn-sm">
             Tra cứu &amp; In hóa đơn
           </a>
-          <button type="button" id="btnExportCsvTop" class="btn btn-hk-gold btn-sm px-3">
+          <button type="button" id="btnExportCsvTop" class="btn btn-hk-gold btn-sm px-3 admin-only">
             Xuất CSV (Excel)
           </button>
         </div>
       </header>
 
       <div class="content-body">
+        <div id="reportsForbiddenBox" class="card-panel p-4 text-center d-none">
+          <h2 class="h5 fw-bold text-danger mb-2">Khu vực chỉ dành cho Quản trị viên (Admin)</h2>
+          <p class="small text-muted mb-3">
+            Nhân viên lễ tân chỉ xem và in hóa đơn từng đơn lưu trú của khách. Báo cáo doanh thu tổng hợp toàn khách sạn yêu cầu quyền Quản lý (Admin).
+          </p>
+          <div class="d-flex justify-content-center gap-2">
+            <a href="/dashboard.html" class="btn btn-hk-primary btn-sm px-3">Về Tổng quan</a>
+            <a href="/invoice.html" class="btn btn-hk-gold btn-sm px-3">Mở Hóa đơn khách</a>
+          </div>
+        </div>
+
+        <div id="reportsAdminSection" class="d-none">
         <!-- Tabs chuyen doi giua Bao cao doanh thu & Top thong ke -->
         <ul class="nav nav-tabs mb-4" id="reportTabs" role="tablist">
           <li class="nav-item" role="presentation">
@@ -292,11 +304,11 @@
                   <label for="topToDate" class="form-label small fw-medium mb-1">Đến ngày nhận phòng (tùy chọn)</label>
                   <input type="date" id="topToDate" class="form-control form-control-sm">
                 </div>
-                <div class="col-6 col-md-3 col-xl-4 d-flex gap-2">
-                  <button type="submit" id="btnApplyTop" class="btn btn-hk-primary btn-sm px-3">
+                <div class="col-12 col-xl-4 d-flex flex-wrap gap-2">
+                  <button type="submit" id="btnApplyTop" class="btn btn-hk-primary btn-sm px-3 text-nowrap">
                     Tải bảng xếp hạng
                   </button>
-                  <button type="button" id="btnResetTop" class="btn btn-outline-secondary btn-sm">
+                  <button type="button" id="btnResetTop" class="btn btn-outline-secondary btn-sm text-nowrap">
                     Đặt lại
                   </button>
                 </div>
@@ -385,6 +397,7 @@
               </div>
             </section>
           </div>
+        </div>
         </div>
       </div>
     </main>
@@ -863,7 +876,13 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
-        await initLayout('reports');
+        const user = await initLayout('reports');
+        if (!user || user.role !== 'Admin') {
+          document.getElementById('reportsAdminSection').classList.add('d-none');
+          document.getElementById('reportsForbiddenBox').classList.remove('d-none');
+          return;
+        }
+        document.getElementById('reportsAdminSection').classList.remove('d-none');
 
         document.getElementById('revenueFilterForm').addEventListener('submit', (e) => {
           e.preventDefault();

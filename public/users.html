@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhân viên & Tài khoản - Hoàn Kiếm Heritage</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+
+    <main class="main-area">
+      <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <nav aria-label="breadcrumb" class="hk-breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/dashboard.html">Tổng quan</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Nhân viên &amp; Tài khoản</li>
+            </ol>
+          </nav>
+          <h1 class="h5 fw-bold mb-0">Quản lý Tài khoản Nhân viên</h1>
+          <div class="small text-muted">Cấp tài khoản lễ tân, phân quyền Admin/Staff và khóa tài khoản nghỉ việc (chỉ Admin)</div>
+        </div>
+        <button type="button" id="btnAddUser" class="btn btn-hk-gold btn-sm px-3 admin-only">
+          + Tạo tài khoản mới
+        </button>
+      </header>
+
+      <div class="content-body">
+        <div id="accessDeniedAlert" class="alert alert-warning d-none" role="alert">
+          <h2 class="h6 fw-bold mb-1">Không có quyền truy cập</h2>
+          <p class="mb-0 small">
+            Chức năng Quản lý Tài khoản chỉ dành cho tài khoản <strong>Admin</strong>.
+          </p>
+        </div>
+
+        <div id="adminUsersContent" class="d-none">
+          <div class="row g-3 mb-4">
+            <div class="col-6 col-xl-3">
+              <div class="kpi-card">
+                <div class="kpi-title">Tổng số tài khoản</div>
+                <div class="kpi-number tabular-nums mt-1" id="kpiTotalUsers">--</div>
+              </div>
+            </div>
+            <div class="col-6 col-xl-3">
+              <div class="kpi-card">
+                <div class="kpi-title">Đang hoạt động</div>
+                <div class="kpi-number tabular-nums text-success mt-1" id="kpiActiveUsers">--</div>
+              </div>
+            </div>
+            <div class="col-6 col-xl-3">
+              <div class="kpi-card">
+                <div class="kpi-title">Đã khóa</div>
+                <div class="kpi-number tabular-nums text-secondary mt-1" id="kpiInactiveUsers">--</div>
+              </div>
+            </div>
+            <div class="col-6 col-xl-3">
+              <div class="kpi-card">
+                <div class="kpi-title">Tài khoản Admin</div>
+                <div class="kpi-number tabular-nums text-primary mt-1" id="kpiAdminUsers">--</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-panel p-3">
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Danh sách tài khoản nhân viên">
+              <table class="table table-hover table-luxury align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Mã NV</th>
+                    <th>Tên đăng nhập</th>
+                    <th>Họ và tên</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-end">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                  <tr><td colspan="7" class="text-center text-muted py-4">Đang tải dữ liệu...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Them / Sua Tai Khoan -->
+  <div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="userForm" novalidate>
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold" id="userModalTitle">Tạo tài khoản nhân viên</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="userIdInput">
+            <div id="userFormAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+            <div class="mb-3">
+              <label for="uUsernameInput" class="form-label small fw-medium">Tên đăng nhập *</label>
+              <input type="text" id="uUsernameInput" class="form-control form-control-sm" maxlength="50" required placeholder="Ví dụ: letan5">
+              <div class="form-text">Từ 3 đến 50 ký tự chữ thường, số, dấu chấm hoặc gạch dưới.</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="uFullNameInput" class="form-label small fw-medium">Họ và tên nhân viên *</label>
+              <input type="text" id="uFullNameInput" class="form-control form-control-sm" maxlength="100" required placeholder="Ví dụ: Nguyễn Văn An">
+            </div>
+
+            <div class="mb-3">
+              <label for="uRoleInput" class="form-label small fw-medium">Vai trò *</label>
+              <select id="uRoleInput" class="form-select form-select-sm" required>
+                <option value="Staff">Staff (Lễ tân)</option>
+                <option value="Admin">Admin (Quản lý)</option>
+              </select>
+            </div>
+
+            <div class="mb-1">
+              <label for="uPasswordInput" class="form-label small fw-medium" id="uPasswordLabel">Mật khẩu *</label>
+              <input type="password" id="uPasswordInput" class="form-control form-control-sm" minlength="6" maxlength="100" placeholder="Tối thiểu 6 ký tự">
+              <div class="form-text" id="uPasswordHint">Bắt buộc khi tạo mới (tối thiểu 6 ký tự).</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+            <button type="submit" id="btnSaveUser" class="btn btn-hk-gold btn-sm px-3">Lưu tài khoản</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const state = {
+      user: null,
+      items: [],
+    };
+    let userModal;
+
+    function formatDateVN(val) {
+      if (!val) return '-';
+      const d = new Date(String(val).replace(' ', 'T'));
+      return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleDateString('vi-VN');
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      if (state.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Chưa có tài khoản nào.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = state.items
+        .map((u) => {
+          const isSelf = state.user && u.UserID === state.user.userId;
+          const roleBadge = u.Role === 'Admin'
+            ? '<span class="badge bg-warning text-dark">Admin</span>'
+            : '<span class="badge bg-info text-dark">Staff</span>';
+          const statusBadge = u.IsActive
+            ? '<span class="status-badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>'
+            : '<span class="status-badge bg-secondary-subtle text-secondary border border-secondary-subtle">Đã khóa</span>';
+          const toggleLabel = u.IsActive ? 'Khóa' : 'Mở khóa';
+          const toggleClass = u.IsActive ? 'btn-outline-danger' : 'btn-outline-success';
+
+          return `
+            <tr>
+              <td class="text-nowrap"><span class="code-badge code-badge-kh">${escapeHtml(formatCode('NV', u.UserID))}</span></td>
+              <td class="fw-semibold"><code>@${escapeHtml(u.Username)}</code>${isSelf ? ' <span class="small text-muted">(Bạn)</span>' : ''}</td>
+              <td>${escapeHtml(u.FullName)}</td>
+              <td>${roleBadge}</td>
+              <td>${statusBadge}</td>
+              <td class="small text-muted text-nowrap">${escapeHtml(formatDateVN(u.CreatedAt))}</td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm btn-edit-user" data-id="${escapeHtml(u.UserID)}">Sửa</button>
+                <button type="button" class="btn ${toggleClass} btn-sm btn-toggle-user" data-id="${escapeHtml(u.UserID)}" ${isSelf ? 'disabled' : ''}>
+                  ${toggleLabel}
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadUsers() {
+      const data = await apiFetch('/api/users');
+      state.items = data.items || [];
+      const s = data.summary || {};
+      document.getElementById('kpiTotalUsers').textContent = s.totalUsers ?? 0;
+      document.getElementById('kpiActiveUsers').textContent = s.activeUsers ?? 0;
+      document.getElementById('kpiInactiveUsers').textContent = s.inactiveUsers ?? 0;
+      document.getElementById('kpiAdminUsers').textContent = s.adminCount ?? 0;
+      renderUsersTable();
+    }
+
+    function openUserModal(item) {
+      resetFormValidation(document.getElementById('userForm'));
+      const errBox = document.getElementById('userFormAlert');
+      errBox.classList.add('d-none');
+
+      if (item) {
+        const isSelf = state.user && item.UserID === state.user.userId;
+        document.getElementById('userModalTitle').textContent = `Sửa tài khoản @${item.Username}`;
+        document.getElementById('userIdInput').value = item.UserID;
+        document.getElementById('uUsernameInput').value = item.Username;
+        document.getElementById('uUsernameInput').disabled = true;
+        document.getElementById('uFullNameInput').value = item.FullName;
+        document.getElementById('uRoleInput').value = item.Role;
+        document.getElementById('uRoleInput').disabled = Boolean(isSelf);
+        document.getElementById('uPasswordInput').value = '';
+        document.getElementById('uPasswordInput').required = false;
+        document.getElementById('uPasswordLabel').textContent = 'Đặt lại mật khẩu mới (tùy chọn)';
+        document.getElementById('uPasswordHint').textContent = 'Để trống nếu giữ nguyên mật khẩu hiện tại.';
+      } else {
+        document.getElementById('userModalTitle').textContent = 'Tạo tài khoản nhân viên mới';
+        document.getElementById('userIdInput').value = '';
+        document.getElementById('uUsernameInput').value = '';
+        document.getElementById('uUsernameInput').disabled = false;
+        document.getElementById('uFullNameInput').value = '';
+        document.getElementById('uRoleInput').value = 'Staff';
+        document.getElementById('uRoleInput').disabled = false;
+        document.getElementById('uPasswordInput').value = '';
+        document.getElementById('uPasswordInput').required = true;
+        document.getElementById('uPasswordLabel').textContent = 'Mật khẩu *';
+        document.getElementById('uPasswordHint').textContent = 'Bắt buộc khi tạo mới (tối thiểu 6 ký tự).';
+      }
+      userModal.show();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      userModal = new bootstrap.Modal(document.getElementById('userModal'));
+      try {
+        state.user = await initLayout('users');
+        if (state.user.role !== 'Admin') {
+          document.getElementById('accessDeniedAlert').classList.remove('d-none');
+          return;
+        }
+        document.getElementById('adminUsersContent').classList.remove('d-none');
+        await loadUsers();
+      } catch (err) {
+        showToast(err.message || 'Không thể tải trang tài khoản.', 'danger');
+      }
+
+      document.getElementById('btnAddUser').addEventListener('click', () => openUserModal(null));
+
+      document.getElementById('usersTableBody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-id]');
+        if (!btn) return;
+        const userId = Number(btn.dataset.id);
+        const item = state.items.find((u) => u.UserID === userId);
+        if (!item) return;
+
+        if (btn.classList.contains('btn-edit-user')) {
+          openUserModal(item);
+        } else if (btn.classList.contains('btn-toggle-user')) {
+          btn.disabled = true;
+          try {
+            const res = await apiFetch(`/api/users/${userId}/active`, {
+              method: 'PATCH',
+              body: JSON.stringify({ isActive: !item.IsActive }),
+            });
+            showToast(res.message || 'Đã cập nhật trạng thái tài khoản.');
+            await loadUsers();
+          } catch (err) {
+            showToast(err.message, 'danger');
+          } finally {
+            btn.disabled = false;
+          }
+        }
+      });
+
+      document.getElementById('userForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('userFormAlert');
+        errBox.classList.add('d-none');
+
+        const userId = document.getElementById('userIdInput').value;
+        const username = document.getElementById('uUsernameInput').value.trim().toLowerCase();
+        const fullName = document.getElementById('uFullNameInput').value.trim();
+        const role = document.getElementById('uRoleInput').value;
+        const password = document.getElementById('uPasswordInput').value;
+
+        if (!userId && !/^[a-z0-9_.-]{3,50}$/.test(username)) {
+          errBox.textContent = 'Tên đăng nhập dài 3 đến 50 ký tự (chữ thường, số, ., _, -).';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if (!fullName) {
+          errBox.textContent = 'Vui lòng nhập họ và tên nhân viên.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+        if ((!userId && password.length < 6) || (userId && password && password.length < 6)) {
+          errBox.textContent = 'Mật khẩu phải có ít nhất 6 ký tự.';
+          errBox.classList.remove('d-none');
+          return;
+        }
+
+        const btnSave = document.getElementById('btnSaveUser');
+        btnSave.disabled = true;
+        try {
+          if (userId) {
+            await apiFetch(`/api/users/${userId}`, {
+              method: 'PUT',
+              body: JSON.stringify({ fullName, role, password }),
+            });
+            showToast(`Đã cập nhật tài khoản @${username}.`);
+          } else {
+            await apiFetch('/api/users', {
+              method: 'POST',
+              body: JSON.stringify({ username, fullName, role, password }),
+            });
+            showToast(`Đã tạo tài khoản @${username}.`);
+          }
+          userModal.hide();
+          await loadUsers();
+        } catch (err) {
+          errBox.textContent = err.message || 'Không thể lưu tài khoản.';
+          errBox.classList.remove('d-none');
+        } finally {
+          btnSave.disabled = false;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

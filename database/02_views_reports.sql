@@ -27,14 +27,21 @@ SELECT
     c.FullName       AS CustomerName,
     c.Phone          AS CustomerPhone,
     c.Email          AS CustomerEmail,
+    c.IdType         AS IdType,
     c.IdentityNumber AS IdentityNumber,
+    c.Nationality    AS Nationality,
     c.Address        AS CustomerAddress,
     b.CheckInDate,
     b.CheckOutDate,
     dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate) AS Nights,
+    b.GuestCount,
+    b.BookingSource,
     b.Status,
     b.PaymentStatus,
+    b.PaymentMethod,
     b.TotalAmount,
+    b.CheckedInAt,
+    b.CheckedOutAt,
     b.Note,
     b.CreatedByUserID,
     u.Username       AS CreatedByUsername,
@@ -44,6 +51,56 @@ INNER JOIN dbo.Customers AS c
     ON b.CustomerID = c.CustomerID
 INNER JOIN dbo.Users AS u
     ON b.CreatedByUserID = u.UserID;
+GO
+
+-- ============================================================
+-- 1B. VIEW: dbo.vw_CustomerServiceProfile (Phan 2 - Ngo Hai Dang)
+-- Gom vao 02_views_reports.sql de du 4 View ngay sau 4 script khoi tao chinh.
+-- ============================================================
+IF OBJECT_ID(N'dbo.vw_CustomerServiceProfile', N'V') IS NOT NULL
+    DROP VIEW dbo.vw_CustomerServiceProfile;
+GO
+
+CREATE VIEW dbo.vw_CustomerServiceProfile
+AS
+SELECT
+    c.CustomerID,
+    c.FullName,
+    c.Phone,
+    c.Email,
+    c.IdType,
+    c.IdentityNumber,
+    c.Nationality,
+    c.Address,
+    ISNULL(ba.TotalBookings, 0)         AS TotalBookings,
+    ISNULL(sa.TotalServiceUsages, 0)    AS TotalServiceUsages,
+    ISNULL(sa.TotalServiceQuantity, 0)  AS TotalServiceQuantity,
+    ISNULL(sa.TotalServiceAmount, 0.00) AS TotalServiceAmount,
+    ISNULL(ba.TotalSpent, 0.00)         AS TotalSpent
+FROM dbo.Customers AS c
+LEFT JOIN (
+    SELECT
+        b.CustomerID,
+        COUNT(b.BookingID)                                   AS TotalBookings,
+        CAST(ISNULL(SUM(b.TotalAmount), 0) AS DECIMAL(14,2)) AS TotalSpent
+    FROM dbo.Bookings AS b
+    WHERE b.Status <> N'Cancelled'
+    GROUP BY b.CustomerID
+) AS ba
+    ON c.CustomerID = ba.CustomerID
+LEFT JOIN (
+    SELECT
+        b.CustomerID,
+        COUNT(bs.BookingServiceID) AS TotalServiceUsages,
+        ISNULL(SUM(bs.Quantity), 0) AS TotalServiceQuantity,
+        CAST(ISNULL(SUM(CAST(bs.Quantity AS DECIMAL(12,2)) * bs.UnitPrice), 0) AS DECIMAL(14,2)) AS TotalServiceAmount
+    FROM dbo.BookingServices AS bs
+    INNER JOIN dbo.Bookings AS b
+        ON bs.BookingID = b.BookingID
+    WHERE b.Status <> N'Cancelled'
+    GROUP BY b.CustomerID
+) AS sa
+    ON c.CustomerID = sa.CustomerID;
 GO
 
 -- ============================================================

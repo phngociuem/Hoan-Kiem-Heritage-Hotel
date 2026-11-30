@@ -3,7 +3,7 @@
 
 const express = require('express');
 const { sql, getPool } = require('../config/db');
-const { requireLogin } = require('../middleware/auth');
+const { requireLogin, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -124,8 +124,8 @@ function escapeCsvCell(value) {
   return text;
 }
 
-// GET /api/reports/revenue - Bao cao doanh thu tu SP sp_GetRevenueReport
-router.get('/reports/revenue', requireLogin, async (req, res) => {
+// GET /api/reports/revenue - Bao cao doanh thu tu SP sp_GetRevenueReport (chi Admin)
+router.get('/reports/revenue', requireLogin, requireAdmin, async (req, res) => {
   try {
     const parsed = parseRevenueFilters(req.query);
     if (parsed.error) {
@@ -146,8 +146,8 @@ router.get('/reports/revenue', requireLogin, async (req, res) => {
   }
 });
 
-// GET /api/reports/top - Top hang phong dat nhieu nhat va Top khach hang chi tieu nhieu nhat
-router.get('/reports/top', requireLogin, async (req, res) => {
+// GET /api/reports/top - Top hang phong dat nhieu nhat va Top khach hang chi tieu nhieu nhat (chi Admin)
+router.get('/reports/top', requireLogin, requireAdmin, async (req, res) => {
   try {
     const rawLimit = req.query.limit;
     let limit = 5;
@@ -263,8 +263,8 @@ router.get('/reports/top', requireLogin, async (req, res) => {
   }
 });
 
-// GET /api/reports/export/csv - Xuat file CSV UTF-8 BOM khop bo loc bao cao
-router.get('/reports/export/csv', requireLogin, async (req, res) => {
+// GET /api/reports/export/csv - Xuat file CSV UTF-8 BOM khop bo loc bao cao (chi Admin)
+router.get('/reports/export/csv', requireLogin, requireAdmin, async (req, res) => {
   try {
     const parsed = parseRevenueFilters(req.query);
     if (parsed.error) {
@@ -340,14 +340,21 @@ router.get('/reports/invoice/:id', requireLogin, async (req, res) => {
           CustomerName,
           CustomerPhone,
           CustomerEmail,
+          IdType,
           IdentityNumber,
+          Nationality,
           CustomerAddress,
-          CheckInDate,
-          CheckOutDate,
+          CONVERT(CHAR(10), CheckInDate, 23) AS CheckInDate,
+          CONVERT(CHAR(10), CheckOutDate, 23) AS CheckOutDate,
           Nights,
+          GuestCount,
+          BookingSource,
           Status,
           PaymentStatus,
+          PaymentMethod,
           TotalAmount,
+          CONVERT(NVARCHAR(19), CheckedInAt, 120) AS CheckedInAt,
+          CONVERT(NVARCHAR(19), CheckedOutAt, 120) AS CheckedOutAt,
           Note,
           CreatedByUserID,
           CreatedByUsername,
@@ -376,6 +383,8 @@ router.get('/reports/invoice/:id', requireLogin, async (req, res) => {
           r.Floor,
           rt.RoomTypeID,
           rt.TypeName,
+          rt.AreaSqm,
+          rt.BedSummary,
           br.PricePerNight,
           CAST(br.PricePerNight * @Nights AS DECIMAL(14,2)) AS LineTotal
         FROM dbo.BookingRooms AS br
@@ -402,7 +411,7 @@ router.get('/reports/invoice/:id', requireLogin, async (req, res) => {
           bs.Quantity,
           bs.UnitPrice,
           CAST(bs.Quantity * bs.UnitPrice AS DECIMAL(14,2)) AS LineTotal,
-          bs.UsedAt
+          CONVERT(NVARCHAR(19), bs.UsedAt, 120) AS UsedAt
         FROM dbo.BookingServices AS bs
         INNER JOIN dbo.Services AS s
           ON bs.ServiceID = s.ServiceID

@@ -5,6 +5,7 @@ const { requireLogin } = require('../middleware/auth');
 const router = express.Router();
 
 const MAX_SQL_INT = 2147483647;
+const ID_TYPES = ['CCCD', 'CMND', 'Passport'];
 
 // Bang anh xa cot sap xep an toan (Allowlist) de chong SQL Injection qua ORDER BY
 const ALLOWED_CUSTOMER_SORTS = {
@@ -18,10 +19,11 @@ const ALLOWED_CUSTOMER_SORTS = {
 
 // Bang anh xa tieu chi tim kiem an toan (Allowlist), thoat ky tu dai dien LIKE
 const ALLOWED_SEARCH_FIELDS = {
-  all: "(c.FullName LIKE @Keyword ESCAPE '\\' OR c.Phone LIKE @Keyword ESCAPE '\\' OR c.IdentityNumber LIKE @Keyword ESCAPE '\\')",
+  all: "(c.FullName LIKE @Keyword ESCAPE '\\' OR c.Phone LIKE @Keyword ESCAPE '\\' OR c.IdentityNumber LIKE @Keyword ESCAPE '\\' OR c.Nationality LIKE @Keyword ESCAPE '\\')",
   name: "c.FullName LIKE @Keyword ESCAPE '\\'",
   phone: "c.Phone LIKE @Keyword ESCAPE '\\'",
   cccd: "c.IdentityNumber LIKE @Keyword ESCAPE '\\'",
+  nationality: "c.Nationality LIKE @Keyword ESCAPE '\\'",
 };
 
 function parsePositiveInt(value) {
@@ -39,7 +41,12 @@ function validateCustomerPayload(body) {
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
   const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const identityNumber = typeof body.identityNumber === 'string' ? body.identityNumber.trim() : '';
+  const rawIdType = typeof body.idType === 'string' ? body.idType.trim() : 'CCCD';
+  const idType = rawIdType || 'CCCD';
+  const rawIdentity = typeof body.identityNumber === 'string' ? body.identityNumber.trim() : '';
+  const identityNumber = idType === 'Passport' ? rawIdentity.toUpperCase() : rawIdentity;
+  const rawNationality = typeof body.nationality === 'string' ? body.nationality.trim() : '';
+  const nationality = rawNationality || 'Việt Nam';
   const address = typeof body.address === 'string' ? body.address.trim() : '';
 
   if (!fullName || fullName.length > 100) {
@@ -48,9 +55,20 @@ function validateCustomerPayload(body) {
   if (!/^0\d{9}$/.test(phone)) {
     return { field: 'phone', error: 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.' };
   }
-  // Ho tro ca CMND 9 so cu va CCCD 12 so moi (9-12 chu so)
-  if (!/^\d{9,12}$/.test(identityNumber)) {
-    return { field: 'identityNumber', error: 'Số CCCD phải gồm từ 9 đến 12 chữ số.' };
+  if (!ID_TYPES.includes(idType)) {
+    return { field: 'idType', error: 'Loại giấy tờ chỉ nhận CCCD, CMND hoặc Passport.' };
+  }
+  if (idType === 'CCCD' && !/^\d{12}$/.test(identityNumber)) {
+    return { field: 'identityNumber', error: 'Số CCCD phải gồm đúng 12 chữ số.' };
+  }
+  if (idType === 'CMND' && !/^\d{9}$/.test(identityNumber)) {
+    return { field: 'identityNumber', error: 'Số CMND phải gồm đúng 9 chữ số.' };
+  }
+  if (idType === 'Passport' && !/^[A-Z0-9]{6,15}$/.test(identityNumber)) {
+    return { field: 'identityNumber', error: 'Số hộ chiếu (Passport) phải gồm 6 đến 15 ký tự chữ hoặc số.' };
+  }
+  if (nationality.length > 60) {
+    return { field: 'nationality', error: 'Quốc tịch tối đa 60 ký tự.' };
   }
   if (email && (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return { field: 'email', error: 'Địa chỉ Email không hợp lệ (tối đa 120 ký tự).' };
@@ -64,7 +82,9 @@ function validateCustomerPayload(body) {
       fullName,
       phone,
       email: email || null,
+      idType,
       identityNumber,
+      nationality,
       address: address || null,
     },
   };
@@ -89,10 +109,10 @@ function handleCustomerSqlError(res, err) {
     if (msg.includes('UQ_Customers_IdentityNumber')) {
       return res.status(409).json({
         field: 'identityNumber',
-        error: 'Số CCCD này đã tồn tại trong hệ thống.',
+        error: 'Số giấy tờ (CCCD/CMND/Passport) này đã tồn tại trong hệ thống.',
       });
     }
-    return res.status(409).json({ error: 'Số điện thoại, Email hoặc CCCD đã tồn tại.' });
+    return res.status(409).json({ error: 'Số điện thoại, Email hoặc giấy tờ tùy thân đã tồn tại.' });
   }
 
   if (err && err.number === 547) {
@@ -108,10 +128,14 @@ router.get('/customers', requireLogin, async (req, res) => {
   try {
     const keyword = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const searchFieldKey = typeof req.query.searchField === 'string' ? req.query.searchField.trim() : 'all';
-    const searchSql = ALLOWED_SEARCH_FIELDS[searchFieldKey] || ALLOWED_SEARCH_FIELDS.all;
+    const searchSql = Object.prototype.hasOwnProperty.call(ALLOWED_SEARCH_FIELDS, searchFieldKey)
+      ? ALLOWED_SEARCH_FIELDS[searchFieldKey]
+      : ALLOWED_SEARCH_FIELDS.all;
 
     const sortKey = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'createdAt_desc';
-    const orderBySql = ALLOWED_CUSTOMER_SORTS[sortKey] || ALLOWED_CUSTOMER_SORTS.createdAt_desc;
+    const orderBySql = Object.prototype.hasOwnProperty.call(ALLOWED_CUSTOMER_SORTS, sortKey)
+      ? ALLOWED_CUSTOMER_SORTS[sortKey]
+      : ALLOWED_CUSTOMER_SORTS.createdAt_desc;
 
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
@@ -150,9 +174,11 @@ router.get('/customers', requireLogin, async (req, res) => {
         c.FullName,
         c.Phone,
         c.Email,
+        c.IdType,
         c.IdentityNumber,
+        c.Nationality,
         c.Address,
-        c.CreatedAt
+        CONVERT(NVARCHAR(19), c.CreatedAt, 120) AS CreatedAt
       FROM dbo.Customers AS c
       WHERE ${whereClause}
       ORDER BY ${orderBySql}
@@ -238,9 +264,11 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
           FullName,
           Phone,
           Email,
+          IdType,
           IdentityNumber,
+          Nationality,
           Address,
-          CreatedAt
+          CONVERT(NVARCHAR(19), CreatedAt, 120) AS CreatedAt
         FROM dbo.Customers
         WHERE CustomerID = @CustomerID
       `);
@@ -271,8 +299,8 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
           SELECT
             BookingID,
             BookingCode,
-            CheckInDate,
-            CheckOutDate,
+            CONVERT(CHAR(10), CheckInDate, 23) AS CheckInDate,
+            CONVERT(CHAR(10), CheckOutDate, 23) AS CheckOutDate,
             Status,
             PaymentStatus,
             TotalAmount,
@@ -330,26 +358,30 @@ router.post('/customers', requireLogin, async (req, res) => {
       return res.status(400).json({ field: validation.field, error: validation.error });
     }
 
-    const { fullName, phone, email, identityNumber, address } = validation.data;
+    const { fullName, phone, email, idType, identityNumber, nationality, address } = validation.data;
     const pool = await getPool();
     const result = await pool
       .request()
       .input('FullName', sql.NVarChar(100), fullName)
       .input('Phone', sql.NVarChar(20), phone)
       .input('Email', sql.NVarChar(120), email)
+      .input('IdType', sql.NVarChar(20), idType)
       .input('IdentityNumber', sql.NVarChar(20), identityNumber)
+      .input('Nationality', sql.NVarChar(60), nationality)
       .input('Address', sql.NVarChar(255), address)
       .query(`
-        INSERT INTO dbo.Customers (FullName, Phone, Email, IdentityNumber, Address)
+        INSERT INTO dbo.Customers (FullName, Phone, Email, IdType, IdentityNumber, Nationality, Address)
         OUTPUT
           INSERTED.CustomerID,
           INSERTED.FullName,
           INSERTED.Phone,
           INSERTED.Email,
+          INSERTED.IdType,
           INSERTED.IdentityNumber,
+          INSERTED.Nationality,
           INSERTED.Address,
-          INSERTED.CreatedAt
-        VALUES (@FullName, @Phone, @Email, @IdentityNumber, @Address)
+          CONVERT(NVARCHAR(19), INSERTED.CreatedAt, 120) AS CreatedAt
+        VALUES (@FullName, @Phone, @Email, @IdType, @IdentityNumber, @Nationality, @Address)
       `);
 
     return res.status(201).json({ item: result.recordset[0] });
@@ -371,7 +403,7 @@ router.put('/customers/:id', requireLogin, async (req, res) => {
       return res.status(400).json({ field: validation.field, error: validation.error });
     }
 
-    const { fullName, phone, email, identityNumber, address } = validation.data;
+    const { fullName, phone, email, idType, identityNumber, nationality, address } = validation.data;
     const pool = await getPool();
     const result = await pool
       .request()
@@ -379,23 +411,29 @@ router.put('/customers/:id', requireLogin, async (req, res) => {
       .input('FullName', sql.NVarChar(100), fullName)
       .input('Phone', sql.NVarChar(20), phone)
       .input('Email', sql.NVarChar(120), email)
+      .input('IdType', sql.NVarChar(20), idType)
       .input('IdentityNumber', sql.NVarChar(20), identityNumber)
+      .input('Nationality', sql.NVarChar(60), nationality)
       .input('Address', sql.NVarChar(255), address)
       .query(`
         UPDATE dbo.Customers
         SET FullName = @FullName,
             Phone = @Phone,
             Email = @Email,
+            IdType = @IdType,
             IdentityNumber = @IdentityNumber,
+            Nationality = @Nationality,
             Address = @Address
         OUTPUT
           INSERTED.CustomerID,
           INSERTED.FullName,
           INSERTED.Phone,
           INSERTED.Email,
+          INSERTED.IdType,
           INSERTED.IdentityNumber,
+          INSERTED.Nationality,
           INSERTED.Address,
-          INSERTED.CreatedAt
+          CONVERT(NVARCHAR(19), INSERTED.CreatedAt, 120) AS CreatedAt
         WHERE CustomerID = @CustomerID
       `);
 

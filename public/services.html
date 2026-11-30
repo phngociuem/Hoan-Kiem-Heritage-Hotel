@@ -115,8 +115,9 @@
 
         <!-- PHAN TIM KIEM VA LOC -->
         <section class="card-panel p-3 mb-4" aria-label="Tìm kiếm và lọc dịch vụ">
+          <div id="serviceCategoryChips" class="filter-chips mb-3" role="group" aria-label="Lọc nhanh nhóm dịch vụ"></div>
           <form id="filterForm" class="row g-2 align-items-end">
-            <div class="col-lg-4 col-md-6">
+            <div class="col-lg-3 col-md-6">
               <label for="filterKeyword" class="form-label small fw-medium mb-1">Tìm theo tên dịch vụ</label>
               <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white text-muted" aria-hidden="true">
@@ -162,9 +163,9 @@
               </select>
             </div>
 
-            <div class="col-lg-2 col-md-6 d-flex gap-2">
-              <button type="submit" class="btn btn-hk-primary btn-sm flex-grow-1">Tìm kiếm</button>
-              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm">Làm mới</button>
+            <div class="col-lg-3 col-md-6 d-flex gap-2">
+              <button type="submit" class="btn btn-hk-primary btn-sm flex-grow-1 text-nowrap">Tìm kiếm</button>
+              <button type="button" id="btnResetFilters" class="btn btn-outline-secondary btn-sm text-nowrap">Làm mới</button>
             </div>
           </form>
         </section>
@@ -183,7 +184,7 @@
             </div>
           </div>
 
-          <div class="table-responsive">
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Bảng danh mục dịch vụ">
             <table class="table table-hover table-luxury mb-0">
               <thead>
                 <tr>
@@ -191,15 +192,14 @@
                   <th>Mã DV</th>
                   <th>Tên dịch vụ</th>
                   <th>Nhóm dịch vụ</th>
-                  <th class="text-end">Đơn giá</th>
-                  <th>Đơn vị tính</th>
+                  <th class="text-end">Đơn giá / ĐVT</th>
                   <th>Trạng thái</th>
                   <th class="text-end">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="servicesTableBody">
                 <tr>
-                  <td colspan="8" class="text-center text-muted py-5">
+                  <td colspan="7" class="text-center text-muted py-5">
                     <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
                     Đang tải danh mục dịch vụ...
                   </td>
@@ -290,7 +290,7 @@
                   class="form-control"
                   min="0"
                   max="9999999999.99"
-                  step="1000"
+                  step="any"
                   required
                   placeholder="Ví dụ: 250000"
                 >
@@ -386,7 +386,7 @@
     function setTableLoading() {
       document.getElementById('servicesTableBody').innerHTML = `
         <tr>
-          <td colspan="8" class="text-center text-muted py-5">
+          <td colspan="7" class="text-center text-muted py-5">
             <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
             Đang tải danh mục dịch vụ...
           </td>
@@ -439,6 +439,23 @@
       if (merged.includes(currentModalVal)) {
         modalSelect.value = currentModalVal;
       }
+
+      renderCategoryChips(filterCategories, filterSelect.value);
+    }
+
+    function renderCategoryChips(categories = [], activeCategory = '') {
+      const chipsContainer = document.getElementById('serviceCategoryChips');
+      if (!chipsContainer) return;
+
+      const allChip = `<button type="button" class="filter-chip ${activeCategory === '' ? 'active' : ''}" data-category="">Tất cả nhóm</button>`;
+      const catChips = categories
+        .map((cat) => {
+          const isActive = activeCategory === cat;
+          return `<button type="button" class="filter-chip ${isActive ? 'active' : ''}" data-category="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`;
+        })
+        .join('');
+
+      chipsContainer.innerHTML = allChip + catChips;
     }
 
     function renderPagination() {
@@ -484,7 +501,7 @@
       if (state.services.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" class="text-center py-5">
+            <td colspan="7" class="text-center py-5">
               <div class="text-muted mb-2">Không có dịch vụ nào khớp điều kiện lọc.</div>
               <button type="button" class="btn btn-outline-secondary btn-sm" id="btnEmptyReset">Xóa bộ lọc</button>
             </td>
@@ -525,8 +542,10 @@
               <td class="text-nowrap"><span class="code-badge code-badge-dv">${escapeHtml(formatCode('DV', s.ServiceID))}</span></td>
               <td class="fw-semibold text-dark">${escapeHtml(s.ServiceName)}</td>
               <td><span class="category-pill">${escapeHtml(s.Category)}</span></td>
-              <td class="text-end price-text text-nowrap">${escapeHtml(formatVND(s.UnitPrice))}</td>
-              <td>${escapeHtml(s.Unit)}</td>
+              <td class="text-end text-nowrap">
+                <div class="price-text">${escapeHtml(formatVND(s.UnitPrice))}</div>
+                <div class="text-muted small">/ ${escapeHtml(s.Unit)}</div>
+              </td>
               <td>${statusBadge}</td>
               <td class="text-end text-nowrap">
                 <button type="button" class="btn btn-outline-secondary btn-sm btn-detail-svc" data-id="${escapeHtml(s.ServiceID)}">
@@ -578,7 +597,7 @@
         showApiErrorBanner(err.message || 'Không thể tải danh mục dịch vụ từ máy chủ.');
         document.getElementById('servicesTableBody').innerHTML = `
           <tr>
-            <td colspan="8" class="text-center text-danger py-4">
+            <td colspan="7" class="text-center text-danger py-4">
               Lỗi tải dữ liệu: ${escapeHtml(err.message || 'Không kết nối được API')}
             </td>
           </tr>
@@ -638,6 +657,7 @@
     }
 
     function openServiceModal(service = null) {
+      resetFormValidation(document.getElementById('serviceForm'));
       clearFormErrors();
 
       if (service) {
@@ -697,7 +717,7 @@
           </div>
         </div>
         <div class="small text-muted">
-          Đơn giá này sẽ được chốt cố định vào bảng <code>BookingServices</code> tại thời điểm lễ tân ghi nhận dịch vụ cho khách.
+          Đơn giá này được lưu cố định trên hóa đơn chi tiết tại thời điểm lễ tân ghi nhận dịch vụ cho khách.
         </div>
       `;
       serviceDetailModal.show();
@@ -728,6 +748,14 @@
 
       document.getElementById('filterForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        state.page = 1;
+        await loadServices();
+      });
+
+      document.getElementById('serviceCategoryChips').addEventListener('click', async (e) => {
+        const chip = e.target.closest('button[data-category]');
+        if (!chip) return;
+        document.getElementById('filterCategory').value = chip.dataset.category || '';
         state.page = 1;
         await loadServices();
       });

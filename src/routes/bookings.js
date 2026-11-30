@@ -11,6 +11,8 @@ const MAX_INT = 2147483647;
 const MAX_ROOMS_PER_BOOKING = 20;
 const MAX_SERVICE_LINES = 100;
 const BOOKING_STATUSES = ['Confirmed', 'CheckedIn', 'CheckedOut', 'Cancelled'];
+const BOOKING_SOURCES = ['WalkIn', 'Phone', 'Website', 'OTA'];
+const PAYMENT_METHODS = ['Cash', 'Transfer', 'Card'];
 
 // Allowlist sap xep: khong ghep chuoi nguoi dung vao ORDER BY
 const ALLOWED_BOOKING_SORTS = {
@@ -61,11 +63,22 @@ function readBookingPayload(body = {}) {
   const customerId = parsePositiveInt(body.customerId);
   const checkIn = parseDate(body.checkInDate);
   const checkOut = parseDate(body.checkOutDate);
+  const rawGuests = body.guestCount === undefined || body.guestCount === null || body.guestCount === '' ? 1 : body.guestCount;
+  const guestCount = parsePositiveInt(rawGuests);
+  const rawSource = typeof body.bookingSource === 'string' ? body.bookingSource.trim() : 'WalkIn';
+  const bookingSource = rawSource || 'WalkIn';
+  const checkInNow = Boolean(body.checkInNow);
   const note = typeof body.note === 'string' ? body.note.trim() : '';
 
   if (!customerId) throw new HttpError(400, 'Vui lòng chọn khách hàng.');
   if (!checkIn || !checkOut) throw new HttpError(400, 'Ngày nhận phòng hoặc ngày trả phòng không hợp lệ.');
   if (checkOut <= checkIn) throw new HttpError(400, 'Ngày trả phòng phải sau ngày nhận phòng (tối thiểu 1 đêm).');
+  if (!guestCount || guestCount > 100) {
+    throw new HttpError(400, 'Số khách lưu trú phải là số nguyên từ 1 đến 100.');
+  }
+  if (!BOOKING_SOURCES.includes(bookingSource)) {
+    throw new HttpError(400, 'Kênh đặt phòng không hợp lệ.');
+  }
   if (note.length > 255) throw new HttpError(400, 'Ghi chú tối đa 255 ký tự.');
 
   if (!Array.isArray(body.roomIds) || body.roomIds.length === 0) {
@@ -102,7 +115,7 @@ function readBookingPayload(body = {}) {
     throw new HttpError(400, 'Dòng dịch vụ bị lặp.');
   }
 
-  return { customerId, checkIn, checkOut, note, roomIds, services };
+  return { customerId, checkIn, checkOut, guestCount, bookingSource, checkInNow, note, roomIds, services };
 }
 
 // Chay nhieu lenh SQL trong 1 transaction: thanh cong thi commit, loi thi rollback
@@ -193,7 +206,7 @@ async function lockRooms(transaction, roomIds) {
     return `@Room${index}`;
   });
   const result = await request.query(`
-    SELECT r.RoomID, r.RoomNumber, r.Status, rt.BasePrice
+    SELECT r.RoomID, r.RoomNumber, r.Status, rt.BasePrice, rt.MaxGuests
     FROM dbo.Rooms AS r WITH (UPDLOCK, HOLDLOCK)
     INNER JOIN dbo.RoomTypes AS rt
       ON r.RoomTypeID = rt.RoomTypeID
@@ -277,6 +290,7 @@ router.get('/bookings/search', requireLogin, async (req, res) => {
   try {
     const keyword = queryText(req.query.keyword);
     const status = queryText(req.query.status);
+    const bookingSource = queryText(req.query.bookingSource);
     const fromRaw = queryText(req.query.fromDate);
     const toRaw = queryText(req.query.toDate);
     const fromDate = fromRaw ? parseDate(fromRaw) : null;
@@ -288,6 +302,9 @@ router.get('/bookings/search', requireLogin, async (req, res) => {
     }
     if (status && !BOOKING_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Trạng thái đơn không hợp lệ.' });
+    }
+    if (bookingSource && !BOOKING_SOURCES.includes(bookingSource)) {
+      return res.status(400).json({ error: 'Kênh đặt phòng không hợp lệ.' });
     }
     if ((fromRaw && !fromDate) || (toRaw && !toDate)) {
       return res.status(400).json({ error: 'Ngày lọc không hợp lệ.' });
@@ -334,6 +351,10 @@ router.get('/bookings/search', requireLogin, async (req, res) => {
       conditions.push('b.Status = @Status');
       params.push(['Status', sql.NVarChar(20), status]);
     }
+    if (bookingSource) {
+      conditions.push('b.BookingSource = @BookingSource');
+      params.push(['BookingSource', sql.NVarChar(20), bookingSource]);
+    }
     if (roomTypeId) {
       conditions.push(`EXISTS (SELECT 1
         FROM dbo.BookingRooms AS tbr
@@ -373,8 +394,11 @@ router.get('/bookings/search', requireLogin, async (req, res) => {
           CONVERT(CHAR(10), b.CheckInDate, 23) AS CheckInDate,
           CONVERT(CHAR(10), b.CheckOutDate, 23) AS CheckOutDate,
           dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate) AS Nights,
+          b.GuestCount,
+          b.BookingSource,
           b.Status,
           b.PaymentStatus,
+          b.PaymentMethod,
           b.TotalAmount,
           (SELECT STRING_AGG(r.RoomNumber, N', ') WITHIN GROUP (ORDER BY r.RoomNumber)
            FROM dbo.BookingRooms AS br
@@ -423,8 +447,13 @@ router.get('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
           CONVERT(CHAR(10), b.CheckInDate, 23) AS CheckInDate,
           CONVERT(CHAR(10), b.CheckOutDate, 23) AS CheckOutDate,
           dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate) AS Nights,
+          b.GuestCount,
+          b.BookingSource,
           b.Status,
           b.PaymentStatus,
+          b.PaymentMethod,
+          CONVERT(NVARCHAR(19), b.CheckedInAt, 120) AS CheckedInAt,
+          CONVERT(NVARCHAR(19), b.CheckedOutAt, 120) AS CheckedOutAt,
           b.TotalAmount,
           b.Note
         FROM dbo.Bookings AS b
@@ -443,7 +472,7 @@ router.get('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
       .request()
       .input('BookingID', sql.Int, bookingId)
       .query(`
-        SELECT br.RoomID, r.RoomNumber, rt.TypeName, br.PricePerNight
+        SELECT br.RoomID, r.RoomNumber, rt.TypeName, rt.MaxGuests, rt.AreaSqm, rt.BedSummary, br.PricePerNight
         FROM dbo.BookingRooms AS br
         INNER JOIN dbo.Rooms AS r
           ON br.RoomID = r.RoomID
@@ -488,17 +517,35 @@ router.post('/bookings', requireLogin, async (req, res) => {
     const data = readBookingPayload(req.body);
 
     const created = await withTransaction(async (tx) => {
-      if (data.checkIn < (await getToday(tx))) {
+      const today = await getToday(tx);
+      if (data.checkIn < today) {
         throw new HttpError(400, 'Ngày nhận phòng không được ở trong quá khứ.');
+      }
+      if (data.checkInNow && data.checkIn !== today) {
+        throw new HttpError(409, `Chỉ "Lưu & Check-in ngay" được khi ngày nhận phòng là hôm nay (${today}).`);
       }
       await ensureCustomerExists(tx, data.customerId);
 
       const rooms = await lockRooms(tx, data.roomIds);
-      for (const room of rooms.values()) {
+      let totalCapacity = 0;
+      for (const roomId of data.roomIds) {
+        const room = rooms.get(roomId);
         if (room.Status === 'Maintenance') {
           throw new HttpError(409, `Phòng ${room.RoomNumber} đang bảo trì, không thể đặt.`);
         }
+        if (data.checkInNow && room.Status !== 'Available') {
+          throw new HttpError(409, `Phòng ${room.RoomNumber} chưa sẵn sàng (${room.Status}) để Check-in ngay.`);
+        }
+        totalCapacity += Number(room.MaxGuests) || 0;
       }
+      if (data.guestCount > totalCapacity) {
+        throw new HttpError(
+          400,
+          `Số khách (${data.guestCount}) vượt quá sức chứa tối đa (${totalCapacity} khách) của các phòng đã chọn.`
+        );
+      }
+
+      const initialStatus = data.checkInNow ? 'CheckedIn' : 'Confirmed';
 
       // Chen voi ma tam, sau do sinh ma chinh thuc tu BookingID de khong bao gio trung
       const inserted = await new sql.Request(tx)
@@ -506,11 +553,22 @@ router.post('/bookings', requireLogin, async (req, res) => {
         .input('CreatedByUserID', sql.Int, req.session.user.userId)
         .input('CheckInDate', sql.Date, toSqlDate(data.checkIn))
         .input('CheckOutDate', sql.Date, toSqlDate(data.checkOut))
+        .input('GuestCount', sql.Int, data.guestCount)
+        .input('BookingSource', sql.NVarChar(20), data.bookingSource)
+        .input('Status', sql.NVarChar(20), initialStatus)
         .input('Note', sql.NVarChar(255), data.note || null)
         .query(`
-          INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, Note)
+          INSERT INTO dbo.Bookings (
+            BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate,
+            GuestCount, BookingSource, Status, CheckedInAt, Note
+          )
           OUTPUT INSERTED.BookingID
-          VALUES (LEFT(CONVERT(NVARCHAR(36), NEWID()), 20), @CustomerID, @CreatedByUserID, @CheckInDate, @CheckOutDate, @Note)
+          VALUES (
+            LEFT(CONVERT(NVARCHAR(36), NEWID()), 20), @CustomerID, @CreatedByUserID, @CheckInDate, @CheckOutDate,
+            @GuestCount, @BookingSource, @Status,
+            CASE WHEN @Status = N'CheckedIn' THEN SYSDATETIME() ELSE NULL END,
+            @Note
+          )
         `);
 
       const bookingId = inserted.recordset[0].BookingID;
@@ -522,13 +580,16 @@ router.post('/bookings', requireLogin, async (req, res) => {
 
       for (const roomId of data.roomIds) {
         await insertBookingRoom(tx, bookingId, roomId, rooms.get(roomId).BasePrice);
+        if (data.checkInNow) {
+          await setRoomStatus(tx, roomId, 'Occupied');
+        }
       }
       for (const line of data.services) {
         await insertBookingService(tx, bookingId, line);
       }
 
       const totalAmount = await recalculateTotal(tx, bookingId);
-      return { bookingId, bookingCode, totalAmount };
+      return { bookingId, bookingCode, status: initialStatus, totalAmount };
     });
 
     return res.status(201).json(created);
@@ -574,6 +635,17 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
         }
       }
 
+      let totalCapacity = 0;
+      for (const roomId of data.roomIds) {
+        totalCapacity += Number(rooms.get(roomId).MaxGuests) || 0;
+      }
+      if (data.guestCount > totalCapacity) {
+        throw new HttpError(
+          400,
+          `Số khách (${data.guestCount}) vượt quá sức chứa tối đa (${totalCapacity} khách) của các phòng đã chọn.`
+        );
+      }
+
       // 1) Bo phong khong con chon truoc khi doi ngay tren Bookings de tranh trigger bao trung phong cu
       for (const roomId of removedIds) {
         await new sql.Request(tx)
@@ -582,41 +654,48 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
           .query('DELETE FROM dbo.BookingRooms WHERE BookingID = @BookingID AND RoomID = @RoomID');
       }
 
+      // 2) Cap nhat ngay/khach hang/nguon/ghi chu truoc (chua cap nhat GuestCount)
+      //    de Trigger 1 va buoc 3 kiem tra trung lich tren khoang ngay moi
       await new sql.Request(tx)
         .input('BookingID', sql.Int, bookingId)
         .input('CustomerID', sql.Int, data.customerId)
         .input('CheckInDate', sql.Date, toSqlDate(data.checkIn))
         .input('CheckOutDate', sql.Date, toSqlDate(data.checkOut))
+        .input('BookingSource', sql.NVarChar(20), data.bookingSource)
         .input('Note', sql.NVarChar(255), data.note || null)
         .query(`
           UPDATE dbo.Bookings
           SET CustomerID = @CustomerID,
               CheckInDate = @CheckInDate,
               CheckOutDate = @CheckOutDate,
+              BookingSource = @BookingSource,
               Note = @Note
           WHERE BookingID = @BookingID
         `);
 
-      // Khach dang o: tra tat ca phong cu ve Available truoc, phong moi se dat Occupied o buoc 4
-      if (isStaying) {
-        for (const roomId of oldRoomIds) {
-          if (rooms.get(roomId).Status === 'Occupied') await setRoomStatus(tx, roomId, 'Available');
-        }
-      }
-
-      // 2) Cham vao cac phong giu lai de Trigger 1 kiem tra lai theo ngay moi
-      await new sql.Request(tx)
-        .input('BookingID', sql.Int, bookingId)
-        .query('UPDATE dbo.BookingRooms SET PricePerNight = PricePerNight WHERE BookingID = @BookingID');
-
-      // 3) Them phong moi theo gia niem yet hien tai
+      // 3) Chen phong moi theo ngay moi va cham lai cac phong giu nguyen
       for (const roomId of addedIds) {
         await insertBookingRoom(tx, bookingId, roomId, rooms.get(roomId).BasePrice);
       }
 
-      // 4) Khach dang o: danh dau toan bo phong trong danh sach moi la Occupied
+      await new sql.Request(tx)
+        .input('BookingID', sql.Int, bookingId)
+        .query('UPDATE dbo.BookingRooms SET PricePerNight = PricePerNight WHERE BookingID = @BookingID');
+
+      // 4) Cap nhat GuestCount sau khi du danh sach phong moi de Trigger 3 kiem tra dung suc chua
+      await new sql.Request(tx)
+        .input('BookingID', sql.Int, bookingId)
+        .input('GuestCount', sql.Int, data.guestCount)
+        .query('UPDATE dbo.Bookings SET GuestCount = @GuestCount WHERE BookingID = @BookingID');
+
+      // 5) Khach dang o: chi chuyen phong tra ra sang Cleaning va phong them moi sang Occupied
       if (isStaying) {
-        for (const roomId of data.roomIds) await setRoomStatus(tx, roomId, 'Occupied');
+        for (const roomId of removedIds) {
+          if (rooms.get(roomId).Status === 'Occupied') await setRoomStatus(tx, roomId, 'Cleaning');
+        }
+        for (const roomId of addedIds) {
+          await setRoomStatus(tx, roomId, 'Occupied');
+        }
       }
 
       // 5) Dich vu: xoa dong bi bo, sua so luong dong cu, them dong moi
@@ -665,7 +744,7 @@ router.put('/bookings/:id(\\d+)', requireLogin, async (req, res) => {
 });
 
 // Chuyen trang thai: Confirmed -> CheckedIn -> CheckedOut, hoac Confirmed -> Cancelled
-async function changeStatus(bookingId, nextStatus) {
+async function changeStatus(bookingId, nextStatus, options = {}) {
   return withTransaction(async (tx) => {
     const booking = await lockBooking(tx, bookingId);
 
@@ -688,22 +767,37 @@ async function changeStatus(bookingId, nextStatus) {
       }
       await new sql.Request(tx)
         .input('BookingID', sql.Int, bookingId)
-        .query("UPDATE dbo.Bookings SET Status = N'CheckedIn' WHERE BookingID = @BookingID");
+        .query("UPDATE dbo.Bookings SET Status = N'CheckedIn', CheckedInAt = SYSDATETIME() WHERE BookingID = @BookingID");
       for (const room of rooms) await setRoomStatus(tx, room.RoomID, 'Occupied');
     } else if (nextStatus === 'CheckedOut') {
       if (booking.Status !== 'CheckedIn') {
         throw new HttpError(409, 'Chỉ đơn đang ở (CheckedIn) mới được Check-out.');
       }
+      const paymentMethod = typeof options.paymentMethod === 'string' && options.paymentMethod.trim()
+        ? options.paymentMethod.trim()
+        : 'Cash';
+      if (!PAYMENT_METHODS.includes(paymentMethod)) {
+        throw new HttpError(400, 'Hình thức thanh toán không hợp lệ (chỉ nhận Cash, Transfer, Card).');
+      }
       const rooms = await getBookingRoomRows(tx, bookingId);
       await recalculateTotal(tx, bookingId);
       await new sql.Request(tx)
         .input('BookingID', sql.Int, bookingId)
+        .input('PaymentMethod', sql.NVarChar(20), paymentMethod)
         .query(`
           UPDATE dbo.Bookings
-          SET Status = N'CheckedOut', PaymentStatus = N'Paid'
+          SET Status = N'CheckedOut',
+              PaymentStatus = N'Paid',
+              PaymentMethod = @PaymentMethod,
+              CheckedOutAt = CASE
+                WHEN CheckedInAt IS NOT NULL AND SYSDATETIME() < CheckedInAt THEN CheckedInAt
+                ELSE SYSDATETIME()
+              END
           WHERE BookingID = @BookingID
         `);
-      for (const room of rooms) await setRoomStatus(tx, room.RoomID, 'Available');
+      // Sau khi khach tra phong, chuyen phong sang trang thai Cleaning de buong phong don dep
+      for (const room of rooms) await setRoomStatus(tx, room.RoomID, 'Cleaning');
+      return { bookingId, bookingCode: booking.BookingCode, status: nextStatus, paymentMethod };
     } else {
       if (booking.Status !== 'Confirmed') {
         throw new HttpError(409, 'Chỉ đơn chưa nhận phòng (Confirmed) mới được hủy.');
@@ -717,16 +811,17 @@ async function changeStatus(bookingId, nextStatus) {
   });
 }
 
-// PATCH /api/bookings/:id/status - body: { status: 'CheckedIn' | 'CheckedOut' | 'Cancelled' }
+// PATCH /api/bookings/:id/status - body: { status: 'CheckedIn' | 'CheckedOut' | 'Cancelled', paymentMethod? }
 router.patch('/bookings/:id(\\d+)/status', requireLogin, async (req, res) => {
   try {
     const bookingId = parsePositiveInt(req.params.id);
     const status = req.body && req.body.status;
+    const paymentMethod = req.body && req.body.paymentMethod;
     if (!bookingId) return res.status(400).json({ error: 'Mã đơn không hợp lệ.' });
     if (!['CheckedIn', 'CheckedOut', 'Cancelled'].includes(status)) {
       return res.status(400).json({ error: 'Trạng thái mới không hợp lệ.' });
     }
-    return res.json(await changeStatus(bookingId, status));
+    return res.json(await changeStatus(bookingId, status, { paymentMethod }));
   } catch (err) {
     return sendError(res, err, 'Không thể đổi trạng thái đơn.');
   }

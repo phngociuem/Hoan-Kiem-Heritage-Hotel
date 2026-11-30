@@ -35,10 +35,25 @@
           <fieldset id="formFields" disabled>
             <!-- Master: thong tin don -->
             <div class="card-panel p-3 mb-4">
-              <h2 class="h6 fw-bold mb-3">Thông tin đơn</h2>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="h6 fw-bold mb-0">Thông tin đơn</h2>
+                <span id="capacityBadge" class="badge bg-light text-secondary border">0 khách / 0 sức chứa tối đa</span>
+              </div>
               <div class="row g-3">
                 <div class="col-lg-6">
-                  <label for="customerSelect" class="form-label small fw-medium">Khách hàng *</label>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="customerSelect" class="form-label small fw-medium mb-0">Khách hàng *</label>
+                    <button type="button" id="btnQuickAddCustomer" class="btn btn-outline-primary btn-sm py-0 px-2 edit-only">
+                      + Thêm khách mới
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    id="customerSearchInput"
+                    class="form-control form-control-sm mb-2 edit-only"
+                    placeholder="Gõ nhanh tên, SĐT hoặc số giấy tờ để lọc khách hàng..."
+                    aria-label="Tìm nhanh khách hàng"
+                  >
                   <select id="customerSelect" class="form-select" required></select>
                 </div>
                 <div class="col-6 col-lg-3">
@@ -49,9 +64,30 @@
                   <label for="checkOutInput" class="form-label small fw-medium">Ngày trả phòng *</label>
                   <input type="date" id="checkOutInput" class="form-control" required>
                 </div>
-                <div class="col-12">
-                  <label for="noteInput" class="form-label small fw-medium">Ghi chú</label>
+                <div class="col-6 col-lg-3">
+                  <label for="guestCountInput" class="form-label small fw-medium">Số lượng khách *</label>
+                  <input type="number" id="guestCountInput" class="form-control" min="1" max="100" step="1" value="1" required>
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label for="bookingSourceSelect" class="form-label small fw-medium">Nguồn đặt phòng</label>
+                  <select id="bookingSourceSelect" class="form-select">
+                    <option value="WalkIn">Trực tiếp (Walk-in)</option>
+                    <option value="Phone">Điện thoại</option>
+                    <option value="Website">Website khách sạn</option>
+                    <option value="OTA">Kênh OTA (Booking/Agoda...)</option>
+                  </select>
+                </div>
+                <div class="col-lg-6">
+                  <label for="noteInput" class="form-label small fw-medium">Ghi chú &amp; Yêu cầu đặc biệt</label>
                   <input type="text" id="noteInput" class="form-control" maxlength="255" placeholder="Tối đa 255 ký tự">
+                  <div id="noteQuickChips" class="filter-chips mt-2 edit-only" role="group" aria-label="Gắn nhanh yêu cầu đặc biệt">
+                    <button type="button" class="filter-chip" data-tag="Nhận phòng sớm">+ Nhận phòng sớm</button>
+                    <button type="button" class="filter-chip" data-tag="Trả phòng muộn">+ Trả phòng muộn</button>
+                    <button type="button" class="filter-chip" data-tag="Tầng cao">+ Tầng cao</button>
+                    <button type="button" class="filter-chip" data-tag="Phòng yên tĩnh">+ Yên tĩnh</button>
+                    <button type="button" class="filter-chip" data-tag="Giường phụ">+ Giường phụ</button>
+                    <button type="button" class="filter-chip" data-tag="Đón sân bay">+ Đón sân bay</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -104,22 +140,27 @@
             </div>
           </fieldset>
 
-          <!-- Tam tinh -->
-          <div class="card-panel p-3">
-            <div class="row g-3 align-items-center">
-              <div class="col-6 col-md-3">
-                <div class="stat-label">Tiền phòng</div>
-                <div class="fw-semibold" id="sumRooms">0 ₫</div>
+          <!-- Tam tinh (Sticky Summary) -->
+          <div class="card-panel sticky-summary p-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-4">
+              <div class="d-flex flex-wrap align-items-center gap-4 gap-md-5">
+                <div>
+                  <div class="stat-label">Tiền phòng</div>
+                  <div class="fw-semibold tabular-nums text-nowrap" id="sumRooms">0 ₫</div>
+                </div>
+                <div>
+                  <div class="stat-label">Tiền dịch vụ</div>
+                  <div class="fw-semibold tabular-nums text-nowrap" id="sumServices">0 ₫</div>
+                </div>
+                <div>
+                  <div class="stat-label" id="sumTotalLabel">Tổng tạm tính</div>
+                  <div class="h4 fw-bold mb-0 tabular-nums text-nowrap" id="sumTotal">0 ₫</div>
+                </div>
               </div>
-              <div class="col-6 col-md-3">
-                <div class="stat-label">Tiền dịch vụ</div>
-                <div class="fw-semibold" id="sumServices">0 ₫</div>
-              </div>
-              <div class="col-6 col-md-3">
-                <div class="stat-label" id="sumTotalLabel">Tổng tạm tính</div>
-                <div class="h4 fw-bold mb-0" id="sumTotal">0 ₫</div>
-              </div>
-              <div class="col-6 col-md-3 text-end">
+              <div class="d-flex flex-wrap justify-content-md-end gap-2">
+                <button type="button" id="btnSaveAndCheckIn" class="btn btn-hk-primary px-3 edit-only" disabled>
+                  Lưu &amp; Check-in ngay
+                </button>
                 <button type="submit" id="btnSave" class="btn btn-hk-gold px-4 edit-only" disabled>Lưu đơn</button>
               </div>
             </div>
@@ -129,10 +170,66 @@
     </main>
   </div>
 
+  <!-- Modal them nhanh khach hang -->
+  <div class="modal fade" id="quickCustomerModal" tabindex="-1" aria-labelledby="quickCustomerModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form id="quickCustomerForm" class="modal-content" novalidate>
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold mb-0" id="quickCustomerModalTitle">Thêm nhanh khách hàng</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <div id="quickCustomerError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+          <div class="row g-2">
+            <div class="col-12">
+              <label for="qcFullName" class="form-label small fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+              <input type="text" id="qcFullName" class="form-control form-control-sm" maxlength="100" required placeholder="VD: Trần Minh Quân">
+            </div>
+            <div class="col-md-6">
+              <label for="qcPhone" class="form-label small fw-semibold">Số điện thoại <span class="text-danger">*</span></label>
+              <input type="text" id="qcPhone" class="form-control form-control-sm" maxlength="10" inputmode="numeric" required placeholder="10 số, bắt đầu 0">
+            </div>
+            <div class="col-md-6">
+              <label for="qcNationality" class="form-label small fw-semibold">Quốc tịch <span class="text-danger">*</span></label>
+              <input type="text" id="qcNationality" class="form-control form-control-sm" maxlength="60" value="Việt Nam" required>
+            </div>
+            <div class="col-md-4">
+              <label for="qcIdType" class="form-label small fw-semibold">Loại giấy tờ</label>
+              <select id="qcIdType" class="form-select form-select-sm">
+                <option value="CCCD">CCCD</option>
+                <option value="CMND">CMND</option>
+                <option value="Passport">Hộ chiếu</option>
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label for="qcIdentityNumber" class="form-label small fw-semibold">Số giấy tờ <span class="text-danger">*</span></label>
+              <input type="text" id="qcIdentityNumber" class="form-control form-control-sm" maxlength="20" required placeholder="CCCD 12 số / Passport 6-15 ký tự">
+            </div>
+            <div class="col-12">
+              <label for="qcAddress" class="form-label small fw-semibold">Địa chỉ</label>
+              <input type="text" id="qcAddress" class="form-control form-control-sm" maxlength="255" placeholder="Không bắt buộc">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" id="btnQuickCustomerSave" class="btn btn-hk-primary btn-sm px-3">Lưu &amp; Chọn khách</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/layout.js"></script>
   <script>
-    const bookingId = new URLSearchParams(window.location.search).get('id');
+    const urlParams = new URLSearchParams(window.location.search);
+    const bookingId = urlParams.get('id');
+    const prefillRoomId = urlParams.get('roomId') && /^\d+$/.test(urlParams.get('roomId'))
+      ? Number(urlParams.get('roomId'))
+      : null;
+    const prefillCustomerId = urlParams.get('customerId') && /^\d+$/.test(urlParams.get('customerId'))
+      ? Number(urlParams.get('customerId'))
+      : null;
 
     const state = {
       customers: [],
@@ -148,6 +245,7 @@
       readOnly: false,
     };
 
+    let quickCustomerModal;
     const $ = (id) => document.getElementById(id);
 
     function showFormError(message) {
@@ -179,6 +277,17 @@
       if (state.originalRooms.has(roomId)) return Number(state.originalRooms.get(roomId).PricePerNight);
       const room = state.available.get(roomId);
       return room ? Number(room.BasePrice) : 0;
+    }
+
+    function getRoomMaxGuests(roomId) {
+      if (!roomId) return 0;
+      if (state.available.has(roomId)) return Number(state.available.get(roomId).MaxGuests) || 0;
+      if (state.originalRooms.has(roomId)) return Number(state.originalRooms.get(roomId).MaxGuests) || 0;
+      return 0;
+    }
+
+    function getTotalRoomCapacity() {
+      return state.roomLines.reduce((sum, l) => sum + getRoomMaxGuests(l.roomId), 0);
     }
 
     function getServicePrice(line) {
@@ -274,8 +383,8 @@
                 <td>
                   <input type="number" class="form-control form-control-sm quantity-input" data-index="${index}" min="1" max="1000" step="1" value="${escapeHtml(line.quantity)}" aria-label="Số lượng">
                 </td>
-                <td class="text-end">${escapeHtml(formatVND(price))}</td>
-                <td class="text-end fw-semibold line-total">${escapeHtml(formatVND(price * (Number(line.quantity) || 0)))}</td>
+                <td class="text-end text-nowrap tabular-nums">${escapeHtml(formatVND(price))}</td>
+                <td class="text-end fw-semibold line-total text-nowrap tabular-nums">${escapeHtml(formatVND(price * (Number(line.quantity) || 0)))}</td>
                 <td class="text-end edit-only">
                   <button type="button" class="btn btn-outline-danger btn-sm btn-remove-service" data-index="${index}">Xóa</button>
                 </td>
@@ -288,18 +397,52 @@
       renderSummary();
     }
 
+    function updateCapacityAndActionButtons() {
+      const guestCount = Number($('guestCountInput').value) || 0;
+      const totalCap = getTotalRoomCapacity();
+      const capEl = $('capacityBadge');
+      if (capEl) {
+        capEl.textContent = `${guestCount} khách / ${totalCap} sức chứa tối đa`;
+        if (totalCap > 0 && guestCount > totalCap) {
+          capEl.className = 'badge bg-danger-subtle text-danger border border-danger-subtle';
+        } else if (totalCap > 0 && guestCount > 0) {
+          capEl.className = 'badge bg-success-subtle text-success border border-success-subtle';
+        } else {
+          capEl.className = 'badge bg-light text-secondary border';
+        }
+      }
+
+      const walkInBtn = $('btnSaveAndCheckIn');
+      if (walkInBtn) {
+        const showWalkIn = !bookingId && !state.readOnly;
+        walkInBtn.classList.toggle('d-none', !showWalkIn);
+        const canCheckInToday = showWalkIn && $('checkInInput').value === state.today;
+        walkInBtn.disabled = !canCheckInToday;
+        walkInBtn.title = canCheckInToday
+          ? 'Tạo đơn và nhận phòng ngay lập tức'
+          : 'Check-in ngay chỉ áp dụng khi Ngày nhận phòng là hôm nay';
+      }
+    }
+
     function renderSummary() {
       // Don da khoa: hien dung so tien da luu trong CSDL
       const nights = getNights();
       const roomTotal = state.roomLines.reduce((sum, l) => sum + (l.roomId ? getRoomPrice(l.roomId) : 0) * nights, 0);
-      const serviceTotal = state.serviceLines.reduce((sum, l) => sum + getServicePrice(l) * (Number(l.quantity) || 0), 0);
+      const realServiceTotal = state.serviceLines.reduce((sum, l) => sum + getServicePrice(l) * (Number(l.quantity) || 0), 0);
       $('sumRooms').textContent = formatVND(roomTotal);
-      $('sumServices').textContent = formatVND(serviceTotal);
-      $('sumTotal').textContent = formatVND(state.readOnly ? state.booking.TotalAmount : roomTotal + serviceTotal);
+      $('sumServices').textContent = formatVND(realServiceTotal);
+      $('sumTotal').textContent = formatVND(state.readOnly ? state.booking.TotalAmount : roomTotal + realServiceTotal);
+      updateCapacityAndActionButtons();
     }
 
     function applyReadOnlyVisibility() {
+      const lockCustomerEdit = state.readOnly || (state.booking && state.booking.Status === 'CheckedIn');
       document.querySelectorAll('.edit-only').forEach((el) => el.classList.toggle('d-none', state.readOnly));
+      if (lockCustomerEdit) {
+        $('customerSearchInput').classList.add('d-none');
+        $('btnQuickAddCustomer').classList.add('d-none');
+      }
+      updateCapacityAndActionButtons();
     }
 
     async function loadAvailableRooms() {
@@ -337,14 +480,24 @@
       renderRoomLines();
     }
 
-    function buildPayload() {
+    function buildPayload(checkInNow = false) {
       const customerId = Number($('customerSelect').value);
+      const guestCount = Number($('guestCountInput').value);
+      const bookingSource = $('bookingSourceSelect').value || 'WalkIn';
+      const totalCapacity = getTotalRoomCapacity();
+
       if (!customerId) throw new Error('Vui lòng chọn khách hàng.');
       if (getNights() < 1) throw new Error('Ngày trả phòng phải sau ngày nhận phòng (tối thiểu 1 đêm).');
+      if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 100) {
+        throw new Error('Số lượng khách phải là số nguyên từ 1 đến 100.');
+      }
       if (!state.availableLoaded) throw new Error('Chưa tải được danh sách phòng trống, hãy chọn lại ngày.');
       if (state.roomLines.length === 0) throw new Error('Đơn đặt phải có ít nhất 1 phòng.');
       if (state.roomLines.some((l) => !l.roomId)) throw new Error('Còn dòng phòng chưa chọn.');
       if (state.roomLines.some((l) => isRoomConflict(l.roomId))) throw new Error('Có phòng bị trùng lịch, vui lòng đổi phòng.');
+      if (totalCapacity > 0 && guestCount > totalCapacity) {
+        throw new Error(`Số khách (${guestCount}) vượt quá tổng sức chứa của các phòng đã chọn (${totalCapacity} khách).`);
+      }
       if (state.serviceLines.some((l) => !l.serviceId)) throw new Error('Còn dòng dịch vụ chưa chọn.');
       if (state.serviceLines.some((l) => {
         const q = Number(l.quantity);
@@ -357,6 +510,9 @@
         customerId,
         checkInDate: $('checkInInput').value,
         checkOutDate: $('checkOutInput').value,
+        guestCount,
+        bookingSource,
+        checkInNow: Boolean(checkInNow),
         note: $('noteInput').value.trim(),
         roomIds: state.roomLines.map((l) => l.roomId),
         services: state.serviceLines.map((l) => ({
@@ -395,10 +551,26 @@
       return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     }
 
-    function fillCustomers() {
-      $('customerSelect').innerHTML = '<option value="">-- Chọn khách hàng --</option>' + state.customers
-        .map((c) => `<option value="${escapeHtml(c.CustomerID)}">${escapeHtml(`${c.FullName} - ${c.Phone}`)}</option>`)
+    function fillCustomers(filterText = '', preserveSelectedId = null) {
+      const q = String(filterText || '').trim().toLowerCase();
+      const currentVal = preserveSelectedId !== null ? String(preserveSelectedId) : $('customerSelect').value;
+      const filtered = state.customers.filter((c) => {
+        if (!q) return true;
+        return (
+          (c.FullName || '').toLowerCase().includes(q)
+          || (c.Phone || '').toLowerCase().includes(q)
+          || (c.IdentityNumber || '').toLowerCase().includes(q)
+        );
+      });
+      $('customerSelect').innerHTML = `<option value="">-- Chọn khách hàng (${filtered.length}) --</option>` + filtered
+        .map((c) => {
+          const doc = c.IdentityNumber ? ` (${c.IdType || 'CCCD'}: ${c.IdentityNumber})` : '';
+          return `<option value="${escapeHtml(c.CustomerID)}">${escapeHtml(`${c.FullName} - ${c.Phone}${doc}`)}</option>`;
+        })
         .join('');
+      if (currentVal && filtered.some((c) => String(c.CustomerID) === currentVal)) {
+        $('customerSelect').value = currentVal;
+      }
     }
 
     function applyBooking(data) {
@@ -419,6 +591,8 @@
       $('customerSelect').value = b.CustomerID;
       $('checkInInput').value = b.CheckInDate;
       $('checkOutInput').value = b.CheckOutDate;
+      $('guestCountInput').value = b.GuestCount || 1;
+      $('bookingSourceSelect').value = b.BookingSource || 'WalkIn';
       $('noteInput').value = b.Note || '';
 
       $('breadcrumbAction').textContent = `${state.readOnly ? 'Xem' : 'Sửa'} đơn ${b.BookingCode}`;
@@ -433,14 +607,144 @@
         notice.classList.remove('d-none');
         $('sumTotalLabel').textContent = 'Tổng tiền';
       } else if (b.Status === 'CheckedIn') {
-        notice.textContent = 'Khách đang ở: có thể thêm dịch vụ, đổi phòng hoặc ngày trả. Không đổi được khách hàng và ngày nhận.';
+        notice.textContent = 'Khách đang ở: có thể thêm dịch vụ, đổi phòng, số khách hoặc ngày trả. Không đổi được khách hàng và ngày nhận.';
         notice.classList.remove('d-none');
         $('customerSelect').disabled = true;
+        $('customerSearchInput').disabled = true;
+        $('customerSearchInput').classList.add('d-none');
+        $('btnQuickAddCustomer').disabled = true;
+        $('btnQuickAddCustomer').classList.add('d-none');
         $('checkInInput').disabled = true;
       }
     }
 
+    async function submitBooking(checkInNow = false) {
+      if (state.readOnly) return;
+      hideFormError();
+
+      const btnSave = $('btnSave');
+      const btnWalkIn = $('btnSaveAndCheckIn');
+      try {
+        const payload = buildPayload(checkInNow);
+        btnSave.disabled = true;
+        if (btnWalkIn) btnWalkIn.disabled = true;
+        const result = await apiFetch(bookingId ? `/api/bookings/${encodeURIComponent(bookingId)}` : '/api/bookings', {
+          method: bookingId ? 'PUT' : 'POST',
+          body: JSON.stringify(payload),
+        });
+        const actionMsg = checkInNow ? 'Đã lưu & Check-in ngay' : 'Đã lưu đơn';
+        showToast(`${actionMsg} ${result.bookingCode}, tổng tiền ${formatVND(result.totalAmount)}.`);
+        setTimeout(() => { window.location.href = '/bookings.html'; }, 1000);
+      } catch (err) {
+        showFormError(err.message);
+        btnSave.disabled = false;
+        updateCapacityAndActionButtons();
+        if (err.status === 409) loadAvailableRooms();
+      }
+    }
+
     function bindEvents() {
+      function syncQuickCustIdInput() {
+        const idType = $('qcIdType').value || 'CCCD';
+        const idInput = $('qcIdentityNumber');
+        if (idType === 'Passport') {
+          idInput.maxLength = 15;
+          idInput.setAttribute('inputmode', 'text');
+          idInput.placeholder = '6–15 ký tự chữ hoặc số (VD: P1234567)';
+        } else if (idType === 'CMND') {
+          idInput.maxLength = 9;
+          idInput.setAttribute('inputmode', 'numeric');
+          idInput.placeholder = 'Đúng 9 chữ số';
+        } else {
+          idInput.maxLength = 12;
+          idInput.setAttribute('inputmode', 'numeric');
+          idInput.placeholder = 'Đúng 12 chữ số';
+        }
+      }
+
+      $('customerSearchInput').addEventListener('input', (e) => {
+        if ($('customerSelect').disabled || state.readOnly) return;
+        fillCustomers(e.target.value);
+      });
+
+      $('qcIdType').addEventListener('change', syncQuickCustIdInput);
+
+      $('btnQuickAddCustomer').addEventListener('click', () => {
+        if ($('customerSelect').disabled || state.readOnly) return;
+        $('quickCustomerError').classList.add('d-none');
+        resetFormValidation($('quickCustomerForm'));
+        $('qcNationality').value = 'Việt Nam';
+        $('qcIdType').value = 'CCCD';
+        syncQuickCustIdInput();
+        quickCustomerModal.show();
+      });
+
+      $('quickCustomerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if ($('customerSelect').disabled || state.readOnly) return;
+        const errBox = $('quickCustomerError');
+        errBox.classList.add('d-none');
+
+        const idType = $('qcIdType').value || 'CCCD';
+        let identityNumber = $('qcIdentityNumber').value.trim();
+        if (idType === 'Passport') identityNumber = identityNumber.toUpperCase();
+
+        const payload = {
+          fullName: $('qcFullName').value.trim(),
+          phone: $('qcPhone').value.trim(),
+          idType,
+          identityNumber,
+          nationality: $('qcNationality').value.trim() || 'Việt Nam',
+          address: $('qcAddress').value.trim(),
+        };
+
+        let clientErr = '';
+        if (!payload.fullName) clientErr = 'Vui lòng nhập họ và tên khách hàng.';
+        else if (!/^0\d{9}$/.test(payload.phone)) clientErr = 'Số điện thoại phải gồm đúng 10 chữ số, bắt đầu bằng 0.';
+        else if (idType === 'CCCD' && !/^\d{12}$/.test(identityNumber)) clientErr = 'Số CCCD phải gồm đúng 12 chữ số.';
+        else if (idType === 'CMND' && !/^\d{9}$/.test(identityNumber)) clientErr = 'Số CMND phải gồm đúng 9 chữ số.';
+        else if (idType === 'Passport' && !/^[A-Z0-9]{6,15}$/.test(identityNumber)) clientErr = 'Số hộ chiếu phải gồm 6–15 ký tự chữ in hoa hoặc số.';
+
+        if (clientErr) {
+          errBox.textContent = clientErr;
+          errBox.classList.remove('d-none');
+          return;
+        }
+
+        const btn = $('btnQuickCustomerSave');
+        btn.disabled = true;
+        try {
+          const data = await apiFetch('/api/customers', { method: 'POST', body: JSON.stringify(payload) });
+          const created = data.item;
+          state.customers.unshift(created);
+          $('customerSearchInput').value = '';
+          fillCustomers('', created.CustomerID);
+          quickCustomerModal.hide();
+          showToast(`Đã tạo và chọn khách "${created.FullName}".`);
+        } catch (err) {
+          errBox.textContent = err.message || 'Không thể thêm khách hàng.';
+          errBox.classList.remove('d-none');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      $('guestCountInput').addEventListener('input', updateCapacityAndActionButtons);
+
+      $('noteQuickChips').addEventListener('click', (e) => {
+        const chip = e.target.closest('button[data-tag]');
+        if (!chip || state.readOnly) return;
+        const tag = chip.dataset.tag;
+        const current = $('noteInput').value.trim();
+        if (current.includes(tag)) return;
+        const joined = current ? `${current}; ${tag}` : tag;
+        if (joined.length <= 255) {
+          $('noteInput').value = joined;
+        } else {
+          showToast('Ghi chú đã đạt giới hạn 255 ký tự.', 'warning');
+        }
+      });
+
       $('checkInInput').addEventListener('change', () => {
         const checkIn = $('checkInInput').value;
         if (checkIn) {
@@ -448,6 +752,7 @@
           if ($('checkOutInput').value <= checkIn) $('checkOutInput').value = addDays(checkIn, 1);
         }
         hideFormError();
+        updateCapacityAndActionButtons();
         loadAvailableRooms();
       });
       $('checkOutInput').addEventListener('change', () => {
@@ -496,30 +801,18 @@
         renderServiceLines();
       });
 
-      $('bookingForm').addEventListener('submit', async (e) => {
+      $('bookingForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (state.readOnly) return;
-        hideFormError();
+        submitBooking(false);
+      });
 
-        const btnSave = $('btnSave');
-        try {
-          const payload = buildPayload();
-          btnSave.disabled = true;
-          const result = await apiFetch(bookingId ? `/api/bookings/${encodeURIComponent(bookingId)}` : '/api/bookings', {
-            method: bookingId ? 'PUT' : 'POST',
-            body: JSON.stringify(payload),
-          });
-          showToast(`Đã lưu đơn ${result.bookingCode}, tổng tiền ${formatVND(result.totalAmount)}.`);
-          setTimeout(() => { window.location.href = '/bookings.html'; }, 1200);
-        } catch (err) {
-          showFormError(err.message);
-          btnSave.disabled = false;
-          if (err.status === 409) loadAvailableRooms();
-        }
+      $('btnSaveAndCheckIn').addEventListener('click', () => {
+        submitBooking(true);
       });
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+      quickCustomerModal = new bootstrap.Modal(document.getElementById('quickCustomerModal'));
       try {
         await initLayout('bookings');
         if (bookingId !== null && !/^\d+$/.test(bookingId)) throw new Error('Mã đơn trên đường dẫn không hợp lệ.');
@@ -530,7 +823,7 @@
         state.customers = customers;
         state.services = services.filter((item) => item.IsActive !== false && item.IsActive !== 0);
         state.today = getLocalToday();
-        fillCustomers();
+        fillCustomers('', !bookingId ? prefillCustomerId : null);
 
         if (bookingId) {
           applyBooking(await apiFetch(`/api/bookings/${encodeURIComponent(bookingId)}`));
@@ -551,6 +844,10 @@
           renderRoomLines();
         } else {
           await loadAvailableRooms();
+          if (!bookingId && prefillRoomId && state.available.has(prefillRoomId)) {
+            state.roomLines = [{ roomId: prefillRoomId }];
+            renderRoomLines();
+          }
         }
       } catch (err) {
         showFormError(err.message || 'Không thể tải form đặt phòng.');

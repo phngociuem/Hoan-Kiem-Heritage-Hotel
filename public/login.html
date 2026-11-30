@@ -9,34 +9,88 @@
 </head>
 <body>
   <div class="login-wrapper">
-    <div class="card login-card p-4">
-      <div class="card-body">
-        <div class="text-center mb-4">
-          <div class="text-uppercase small fw-semibold text-warning-emphasis mb-1">Khách sạn Hà Nội</div>
-          <h1 class="h4 fw-bold mb-1">Hoàn Kiếm Heritage</h1>
-          <p class="text-muted small mb-0">Quản lý đặt phòng và quầy lễ tân</p>
+    <div class="card login-split-card">
+      <div class="row g-0">
+        <div class="col-lg-5 login-hero">
+          <div>
+            <div class="d-flex align-items-center gap-3 mb-4">
+              <div class="sidebar-crest" style="width: 48px; height: 48px; font-size: 1.05rem;" aria-hidden="true">HKH</div>
+              <div>
+                <div class="sidebar-stars mb-1" style="font-size: 0.72rem;">&#9733; &#9733; &#9733; &#9733;</div>
+                <span class="text-uppercase small fw-semibold" style="letter-spacing: 0.1em; color: #e7cb8b;">Boutique Hotel · Hà Nội</span>
+              </div>
+            </div>
+            <h1 class="h2 fw-bold text-white mb-2">Hoàn Kiếm Heritage</h1>
+            <p class="small text-light opacity-75 mb-4">
+              Hệ thống quản lý đặt phòng, lưu trú, dịch vụ phát sinh và thanh toán hóa đơn tại quầy lễ tân 4 sao.
+            </p>
+            <div class="border-top border-light border-opacity-25 pt-3 small">
+              <div class="mb-2"><strong style="color: #e7cb8b;">Địa chỉ:</strong> 28 Hàng Trống, Hoàn Kiếm, Hà Nội</div>
+              <div class="mb-2"><strong style="color: #e7cb8b;">Quy mô:</strong> 20 Phòng Boutique · 4 Tầng</div>
+              <div><strong style="color: #e7cb8b;">Giờ nhận / trả:</strong> 14:00 nhận · 12:00 trả phòng</div>
+            </div>
+          </div>
+          <div class="small text-light opacity-50 mt-4 pt-3 border-top border-light border-opacity-10">
+            Hoan Kiem Heritage Front Desk PMS
+          </div>
         </div>
 
-        <div id="loginError" class="alert alert-danger py-2 small d-none" role="alert"></div>
-
-        <form id="loginForm" novalidate>
-          <div class="mb-3">
-            <label for="username" class="form-label fw-medium">Tên đăng nhập</label>
-            <input type="text" class="form-control" id="username" maxlength="50" required autofocus placeholder="Ví dụ: admin hoặc letan1">
+        <div class="col-lg-7 p-4 p-md-5" style="background-color: #fbf9f4;">
+          <div class="mb-4">
+            <div class="text-uppercase small fw-bold mb-1" style="letter-spacing: 0.08em; color: #a6792e;">Cổng lễ tân nội bộ</div>
+            <h2 class="h4 fw-bold text-dark mb-1" style="font-family: var(--hk-font-serif);">Đăng nhập hệ thống</h2>
+            <p class="text-muted small mb-0">Sử dụng tài khoản Quản lý hoặc Nhân viên lễ tân để tiếp tục</p>
           </div>
-          <div class="mb-3">
-            <label for="password" class="form-label fw-medium">Mật khẩu</label>
-            <input type="password" class="form-control" id="password" maxlength="100" required placeholder="Nhập mật khẩu">
-          </div>
-          <button type="submit" id="btnSubmit" class="btn btn-primary w-100 py-2 fw-semibold">
-            Đăng nhập
-          </button>
-        </form>
 
-        <div class="border-top mt-4 pt-3 small text-muted">
-          <div class="fw-semibold mb-1">Tài khoản mẫu:</div>
-          <div>Admin: <code>admin</code> / <code>Admin@123</code></div>
-          <div>Lễ tân: <code>letan1</code> / <code>Staff@123</code></div>
+          <div id="loginError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+          <form id="loginForm" novalidate>
+            <div class="mb-3">
+              <label for="username" class="form-label small fw-semibold">Tên đăng nhập</label>
+              <input
+                type="text"
+                class="form-control"
+                id="username"
+                maxlength="50"
+                required
+                autofocus
+                autocomplete="username"
+                placeholder="Ví dụ: admin hoặc letan1"
+              >
+            </div>
+            <div class="mb-3">
+              <label for="password" class="form-label small fw-semibold">Mật khẩu</label>
+              <div class="input-group">
+                <input
+                  type="password"
+                  class="form-control"
+                  id="password"
+                  maxlength="100"
+                  required
+                  autocomplete="current-password"
+                  placeholder="Nhập mật khẩu"
+                >
+                <button type="button" id="btnTogglePassword" class="btn btn-outline-secondary" aria-label="Hiện hoặc ẩn mật khẩu">
+                  Hiện
+                </button>
+              </div>
+            </div>
+            <button type="submit" id="btnSubmit" class="btn btn-hk-gold w-100 py-2 fw-semibold">
+              Đăng nhập vào quầy lễ tân
+            </button>
+          </form>
+
+          <div class="border-top mt-4 pt-3">
+            <div class="small text-muted fw-semibold mb-2">Điền nhanh tài khoản mẫu (demo):</div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" id="btnFillAdmin" class="btn btn-outline-secondary btn-sm">
+                Quản lý (<code>admin</code>)
+              </button>
+              <button type="button" id="btnFillStaff" class="btn btn-outline-secondary btn-sm">
+                Lễ tân (<code>letan1</code>)
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -56,13 +110,33 @@
     const loginForm = document.getElementById('loginForm');
     const loginError = document.getElementById('loginError');
     const btnSubmit = document.getElementById('btnSubmit');
+    const passwordInput = document.getElementById('password');
+    const btnTogglePassword = document.getElementById('btnTogglePassword');
+
+    btnTogglePassword.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      btnTogglePassword.textContent = isHidden ? 'Ẩn' : 'Hiện';
+    });
+
+    document.getElementById('btnFillAdmin').addEventListener('click', () => {
+      document.getElementById('username').value = 'admin';
+      passwordInput.value = 'Admin@123';
+      loginError.classList.add('d-none');
+    });
+
+    document.getElementById('btnFillStaff').addEventListener('click', () => {
+      document.getElementById('username').value = 'letan1';
+      passwordInput.value = 'Staff@123';
+      loginError.classList.add('d-none');
+    });
 
     loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       loginError.classList.add('d-none');
 
       const username = document.getElementById('username').value.trim();
-      const password = document.getElementById('password').value;
+      const password = passwordInput.value;
 
       if (!username || !password) {
         loginError.textContent = 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.';
@@ -84,7 +158,7 @@
         loginError.classList.remove('d-none');
       } finally {
         btnSubmit.disabled = false;
-        btnSubmit.textContent = 'Đăng nhập';
+        btnSubmit.textContent = 'Đăng nhập vào quầy lễ tân';
       }
     });
   </script>

@@ -5,20 +5,19 @@ USE HoanKiemHeritageHotel;
 GO
 
 -- Q08 (chay ngay sau 01_part1_master_rooms.sql):
--- Thong ke so phong, gia thap nhat, cao nhat va trung binh theo tung hang phong
+-- Thong ke so phong, phong san sang, gia thap nhat, cao nhat va trung binh theo tung tang
 SELECT
-    rt.RoomTypeID,
-    rt.TypeName,
+    r.Floor,
     COUNT(r.RoomID) AS TotalRooms,
     SUM(CASE WHEN r.Status = N'Available' THEN 1 ELSE 0 END) AS AvailableRooms,
     MIN(rt.BasePrice) AS MinBasePrice,
     MAX(rt.BasePrice) AS MaxBasePrice,
-    AVG(rt.BasePrice) AS AvgBasePrice
-FROM dbo.RoomTypes AS rt
-LEFT JOIN dbo.Rooms AS r
-    ON rt.RoomTypeID = r.RoomTypeID
-GROUP BY rt.RoomTypeID, rt.TypeName
-ORDER BY rt.TypeName ASC;
+    CAST(AVG(rt.BasePrice) AS DECIMAL(12,2)) AS AvgBasePrice
+FROM dbo.Rooms AS r
+INNER JOIN dbo.RoomTypes AS rt
+    ON r.RoomTypeID = rt.RoomTypeID
+GROUP BY r.Floor
+ORDER BY r.Floor ASC;
 GO
 
 -- Q03 (chay sau khi da chay 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):

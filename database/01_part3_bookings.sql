@@ -53,14 +53,28 @@ CREATE TABLE dbo.Bookings (
     CreatedByUserID INT               NOT NULL CONSTRAINT FK_Bookings_Users FOREIGN KEY REFERENCES dbo.Users(UserID),
     CheckInDate     DATE              NOT NULL,
     CheckOutDate    DATE              NOT NULL,
+    GuestCount      INT               NOT NULL CONSTRAINT DF_Bookings_GuestCount DEFAULT (1)
+                                               CONSTRAINT CK_Bookings_GuestCount CHECK (GuestCount BETWEEN 1 AND 100),
+    BookingSource   NVARCHAR(20)      NOT NULL CONSTRAINT DF_Bookings_BookingSource DEFAULT (N'WalkIn')
+                                               CONSTRAINT CK_Bookings_BookingSource CHECK (BookingSource IN (N'WalkIn', N'Phone', N'Website', N'OTA')),
     Status          NVARCHAR(20)      NOT NULL CONSTRAINT DF_Bookings_Status DEFAULT (N'Confirmed')
                                                CONSTRAINT CK_Bookings_Status CHECK (Status IN (N'Confirmed', N'CheckedIn', N'CheckedOut', N'Cancelled')),
     PaymentStatus   NVARCHAR(20)      NOT NULL CONSTRAINT DF_Bookings_PaymentStatus DEFAULT (N'Unpaid')
                                                CONSTRAINT CK_Bookings_PaymentStatus CHECK (PaymentStatus IN (N'Unpaid', N'Paid')),
+    PaymentMethod   NVARCHAR(20)      NULL     CONSTRAINT CK_Bookings_PaymentMethod CHECK (PaymentMethod IN (N'Cash', N'Transfer', N'Card')),
     TotalAmount     DECIMAL(12,2)     NOT NULL CONSTRAINT DF_Bookings_TotalAmount DEFAULT (0)
                                                CONSTRAINT CK_Bookings_TotalAmount CHECK (TotalAmount >= 0),
+    CheckedInAt     DATETIME2         NULL,
+    CheckedOutAt    DATETIME2         NULL,
     Note            NVARCHAR(255)     NULL,
-    CONSTRAINT CK_Bookings_Dates CHECK (CheckOutDate > CheckInDate)
+    CONSTRAINT CK_Bookings_Dates CHECK (CheckOutDate > CheckInDate),
+    CONSTRAINT CK_Bookings_PaymentSync CHECK (
+        (PaymentStatus = N'Unpaid' AND PaymentMethod IS NULL)
+        OR (PaymentStatus = N'Paid' AND PaymentMethod IS NOT NULL)
+    ),
+    CONSTRAINT CK_Bookings_CheckOutTime CHECK (
+        CheckedOutAt IS NULL OR CheckedInAt IS NULL OR CheckedOutAt >= CheckedInAt
+    )
 );
 GO
 
@@ -217,7 +231,7 @@ BEGIN
 END;
 GO
 
--- Trigger 3: chan trung phong va cap nhat TotalAmount khi sua ngay hoac trang thai tren Bookings
+-- Trigger 3: chan trung phong, chan vuot suc chua va cap nhat TotalAmount khi sua Bookings
 CREATE TRIGGER dbo.trg_Bookings_UpdateDatesOrStatus
 ON dbo.Bookings
 AFTER UPDATE
@@ -225,37 +239,70 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status))
+    IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status) OR UPDATE(GuestCount))
         RETURN;
 
-    DECLARE @RoomNumber NVARCHAR(10);
-    DECLARE @OtherCode  NVARCHAR(20);
-    DECLARE @Message    NVARCHAR(300);
+    DECLARE @RoomNumber  NVARCHAR(10);
+    DECLARE @OtherCode   NVARCHAR(20);
+    DECLARE @Message     NVARCHAR(300);
+    DECLARE @OverCode    NVARCHAR(20);
+    DECLARE @Guests      INT;
+    DECLARE @MaxCapacity INT;
 
-    SELECT TOP (1)
-        @RoomNumber = r.RoomNumber,
-        @OtherCode  = otherB.BookingCode
-    FROM inserted AS i
-    INNER JOIN dbo.BookingRooms AS br
-        ON br.BookingID = i.BookingID
-    INNER JOIN dbo.BookingRooms AS otherBR
-        ON otherBR.RoomID = br.RoomID
-        AND otherBR.BookingID <> i.BookingID
-    INNER JOIN dbo.Bookings AS otherB
-        ON otherB.BookingID = otherBR.BookingID
-    INNER JOIN dbo.Rooms AS r
-        ON r.RoomID = br.RoomID
-    WHERE i.Status IN (N'Confirmed', N'CheckedIn')
-      AND otherB.Status IN (N'Confirmed', N'CheckedIn')
-      AND i.CheckInDate < otherB.CheckOutDate
-      AND i.CheckOutDate > otherB.CheckInDate;
-
-    IF @RoomNumber IS NOT NULL
+    IF UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status)
     BEGIN
-        SET @Message = N'Phòng ' + @RoomNumber + N' đã có đơn ' + @OtherCode + N' trong khoảng ngày này.';
-        RAISERROR(@Message, 16, 1);
-        ROLLBACK TRANSACTION;
-        RETURN;
+        SELECT TOP (1)
+            @RoomNumber = r.RoomNumber,
+            @OtherCode  = otherB.BookingCode
+        FROM inserted AS i
+        INNER JOIN dbo.BookingRooms AS br
+            ON br.BookingID = i.BookingID
+        INNER JOIN dbo.BookingRooms AS otherBR
+            ON otherBR.RoomID = br.RoomID
+            AND otherBR.BookingID <> i.BookingID
+        INNER JOIN dbo.Bookings AS otherB
+            ON otherB.BookingID = otherBR.BookingID
+        INNER JOIN dbo.Rooms AS r
+            ON r.RoomID = br.RoomID
+        WHERE i.Status IN (N'Confirmed', N'CheckedIn')
+          AND otherB.Status IN (N'Confirmed', N'CheckedIn')
+          AND i.CheckInDate < otherB.CheckOutDate
+          AND i.CheckOutDate > otherB.CheckInDate;
+
+        IF @RoomNumber IS NOT NULL
+        BEGIN
+            SET @Message = N'Phòng ' + @RoomNumber + N' đã có đơn ' + @OtherCode + N' trong khoảng ngày này.';
+            RAISERROR(@Message, 16, 1);
+            ROLLBACK TRANSACTION;
+            RETURN;
+        END
+    END
+
+    IF UPDATE(GuestCount) OR UPDATE(Status)
+    BEGIN
+        SELECT TOP (1)
+            @OverCode    = i.BookingCode,
+            @Guests      = i.GuestCount,
+            @MaxCapacity = SUM(rt.MaxGuests)
+        FROM inserted AS i
+        INNER JOIN dbo.BookingRooms AS br
+            ON br.BookingID = i.BookingID
+        INNER JOIN dbo.Rooms AS r
+            ON r.RoomID = br.RoomID
+        INNER JOIN dbo.RoomTypes AS rt
+            ON rt.RoomTypeID = r.RoomTypeID
+        WHERE i.Status IN (N'Confirmed', N'CheckedIn')
+        GROUP BY i.BookingID, i.BookingCode, i.GuestCount
+        HAVING i.GuestCount > SUM(rt.MaxGuests);
+
+        IF @OverCode IS NOT NULL
+        BEGIN
+            SET @Message = N'Đơn ' + @OverCode + N' có ' + CAST(@Guests AS NVARCHAR(10))
+                         + N' khách, vượt quá sức chứa tối đa (' + CAST(@MaxCapacity AS NVARCHAR(10)) + N' khách) của các phòng đã chọn.';
+            RAISERROR(@Message, 16, 1);
+            ROLLBACK TRANSACTION;
+            RETURN;
+        END
     END
 
     IF UPDATE(CheckInDate) OR UPDATE(CheckOutDate)
@@ -288,70 +335,77 @@ DECLARE @B TABLE (
     Username      NVARCHAR(50) NOT NULL,
     CheckInDate   DATE         NOT NULL,
     CheckOutDate  DATE         NOT NULL,
+    GuestCount    INT          NOT NULL,
+    BookingSource NVARCHAR(20) NOT NULL,
     Status        NVARCHAR(20) NOT NULL,
     PaymentStatus NVARCHAR(20) NOT NULL,
+    PaymentMethod NVARCHAR(20) NULL,
     Note          NVARCHAR(255) NULL
 );
 
-INSERT INTO @B (N, CustNo, Username, CheckInDate, CheckOutDate, Status, PaymentStatus, Note)
+INSERT INTO @B (N, CustNo, Username, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status, PaymentStatus, PaymentMethod, Note)
 VALUES
     -- Thang 1
-    ( 1,  1, N'letan1', '2026-01-05', '2026-01-08', N'CheckedOut', N'Paid',   N'Khách công tác đầu năm'),
-    ( 2,  2, N'letan2', '2026-01-18', '2026-01-20', N'CheckedOut', N'Paid',   N'Nghỉ cuối tuần ngắm Hồ Gươm'),
+    ( 1,  1, N'letan1', '2026-01-05', '2026-01-08', 1, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Khách công tác đầu năm'),
+    ( 2,  2, N'letan2', '2026-01-18', '2026-01-20', 2, N'Website', N'CheckedOut', N'Paid',     N'Card',     N'Nghỉ cuối tuần ngắm Hồ Gươm'),
     -- Thang 2 (Tet Nguyen Dan)
-    ( 3,  3, N'letan1', '2026-02-13', '2026-02-18', N'CheckedOut', N'Paid',   N'Gia đình đón Tết tại Phố Cổ'),
-    ( 4,  4, N'admin',  '2026-02-14', '2026-02-19', N'CheckedOut', N'Paid',   N'Khách VIP đón giao thừa'),
-    ( 5,  5, N'letan3', '2026-02-15', '2026-02-18', N'CheckedOut', N'Paid',   N'Đoàn khách du xuân'),
-    ( 6,  1, N'letan4', '2026-02-16', '2026-02-20', N'CheckedOut', N'Paid',   N'Cần phòng gia đình dịp Tết'),
-    ( 7,  6, N'letan2', '2026-02-20', '2026-02-22', N'Cancelled',  N'Unpaid', N'Khách hủy do đổi lịch bay'),
+    ( 3,  3, N'letan1', '2026-02-13', '2026-02-18', 5, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Gia đình đón Tết tại Phố Cổ'),
+    ( 4,  4, N'admin',  '2026-02-14', '2026-02-19', 2, N'Website', N'CheckedOut', N'Paid',     N'Card',     N'Khách VIP đón giao thừa'),
+    ( 5,  5, N'letan3', '2026-02-15', '2026-02-18', 6, N'OTA',     N'CheckedOut', N'Paid',     N'Transfer', N'Đoàn khách du xuân'),
+    ( 6,  1, N'letan4', '2026-02-16', '2026-02-20', 4, N'Phone',   N'CheckedOut', N'Paid',     N'Cash',     N'Cần phòng gia đình dịp Tết'),
+    ( 7,  6, N'letan2', '2026-02-20', '2026-02-22', 2, N'OTA',     N'Cancelled',  N'Unpaid',   NULL,       N'Khách hủy do đổi lịch bay'),
     -- Thang 3
-    ( 8,  7, N'letan1', '2026-03-06', '2026-03-08', N'CheckedOut', N'Paid',   NULL),
-    ( 9,  8, N'letan3', '2026-03-21', '2026-03-24', N'CheckedOut', N'Paid',   N'Yêu cầu phòng có cửa sổ'),
+    ( 8,  7, N'letan1', '2026-03-06', '2026-03-08', 1, N'WalkIn',  N'CheckedOut', N'Paid',     N'Cash',     NULL),
+    ( 9,  8, N'letan3', '2026-03-21', '2026-03-24', 2, N'Website', N'CheckedOut', N'Paid',     N'Transfer', N'Yêu cầu phòng có cửa sổ'),
     -- Thang 4 (le 30/4)
-    (10, 19, N'letan2', '2026-04-10', '2026-04-12', N'CheckedOut', N'Paid',   NULL),
-    (11,  9, N'letan4', '2026-04-28', '2026-05-02', N'CheckedOut', N'Paid',   N'Hai gia đình đi nghỉ lễ'),
-    (12, 10, N'admin',  '2026-04-29', '2026-05-03', N'CheckedOut', N'Paid',   N'Phòng VIP dịp 30/4'),
-    (13,  3, N'letan1', '2026-04-30', '2026-05-03', N'CheckedOut', N'Paid',   N'Khách quen quay lại'),
+    (10, 19, N'letan2', '2026-04-10', '2026-04-12', 2, N'WalkIn',  N'CheckedOut', N'Paid',     N'Cash',     NULL),
+    (11,  9, N'letan4', '2026-04-28', '2026-05-02', 5, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     N'Hai gia đình đi nghỉ lễ'),
+    (12, 10, N'admin',  '2026-04-29', '2026-05-03', 3, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Phòng VIP dịp 30/4'),
+    (13,  3, N'letan1', '2026-04-30', '2026-05-03', 6, N'Website', N'CheckedOut', N'Paid',     N'Transfer', N'Khách quen quay lại'),
     -- Thang 5
-    (14, 12, N'letan3', '2026-05-15', '2026-05-17', N'CheckedOut', N'Paid',   NULL),
-    (15,  2, N'letan2', '2026-05-22', '2026-05-25', N'Cancelled',  N'Unpaid', N'Khách báo hủy trước 3 ngày'),
+    (14, 12, N'letan3', '2026-05-15', '2026-05-17', 2, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     NULL),
+    (15,  2, N'letan2', '2026-05-22', '2026-05-25', 2, N'Website', N'Cancelled',  N'Unpaid',   NULL,       N'Khách báo hủy trước 3 ngày'),
     -- Thang 6 (cao diem he)
-    (16, 13, N'letan1', '2026-06-05', '2026-06-09', N'CheckedOut', N'Paid',   N'Đoàn du lịch hè'),
-    (17,  4, N'admin',  '2026-06-12', '2026-06-15', N'CheckedOut', N'Paid',   N'Khách VIP yêu cầu tầng cao'),
-    (18, 14, N'letan4', '2026-06-18', '2026-06-21', N'CheckedOut', N'Paid',   NULL),
-    (19, 15, N'letan3', '2026-06-26', '2026-06-30', N'CheckedOut', N'Paid',   N'Gia đình có trẻ nhỏ'),
+    (16, 13, N'letan1', '2026-06-05', '2026-06-09', 6, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Đoàn du lịch hè'),
+    (17,  4, N'admin',  '2026-06-12', '2026-06-15', 2, N'Website', N'CheckedOut', N'Paid',     N'Card',     N'Khách VIP yêu cầu tầng cao'),
+    (18, 14, N'letan4', '2026-06-18', '2026-06-21', 2, N'WalkIn',  N'CheckedOut', N'Paid',     N'Cash',     NULL),
+    (19, 15, N'letan3', '2026-06-26', '2026-06-30', 5, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     N'Gia đình có trẻ nhỏ'),
     -- Thang 7
-    (20,  5, N'letan2', '2026-07-03', '2026-07-07', N'CheckedOut', N'Paid',   N'Cần thêm giường phụ'),
-    (21, 16, N'letan1', '2026-07-10', '2026-07-13', N'CheckedOut', N'Paid',   NULL),
-    (22, 17, N'letan4', '2026-07-17', '2026-07-22', N'CheckedOut', N'Paid',   N'Lưu trú dài ngày'),
-    (23,  1, N'admin',  '2026-07-24', '2026-07-27', N'CheckedOut', N'Paid',   N'Kỷ niệm ngày cưới'),
+    (20,  5, N'letan2', '2026-07-03', '2026-07-07', 5, N'Website', N'CheckedOut', N'Paid',     N'Transfer', N'Cần thêm giường phụ'),
+    (21, 16, N'letan1', '2026-07-10', '2026-07-13', 2, N'WalkIn',  N'CheckedOut', N'Paid',     N'Cash',     NULL),
+    (22, 17, N'letan4', '2026-07-17', '2026-07-22', 3, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     N'Lưu trú dài ngày'),
+    (23,  1, N'admin',  '2026-07-24', '2026-07-27', 2, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Kỷ niệm ngày cưới'),
     -- Thang 8
-    (24, 18, N'letan3', '2026-08-07', '2026-08-10', N'CheckedOut', N'Paid',   NULL),
-    (25,  9, N'letan2', '2026-08-14', '2026-08-17', N'CheckedOut', N'Paid',   N'Đặt hai phòng cạnh nhau'),
-    (26,  8, N'letan1', '2026-08-21', '2026-08-23', N'Cancelled',  N'Unpaid', N'Hủy do bão, sân bay hoãn chuyến'),
+    (24, 18, N'letan3', '2026-08-07', '2026-08-10', 4, N'Website', N'CheckedOut', N'Paid',     N'Transfer', NULL),
+    (25,  9, N'letan2', '2026-08-14', '2026-08-17', 5, N'Phone',   N'CheckedOut', N'Paid',     N'Cash',     N'Đặt hai phòng cạnh nhau'),
+    (26,  8, N'letan1', '2026-08-21', '2026-08-23', 2, N'Website', N'Cancelled',  N'Unpaid',   NULL,       N'Hủy do bão, sân bay hoãn chuyến'),
     -- Thang 9
-    (27, 20, N'letan4', '2026-09-01', '2026-09-04', N'CheckedOut', N'Paid',   N'Nghỉ lễ Quốc khánh'),
-    (28,  6, N'letan3', '2026-09-19', '2026-09-21', N'CheckedOut', N'Paid',   NULL),
+    (27, 20, N'letan4', '2026-09-01', '2026-09-04', 4, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     N'Nghỉ lễ Quốc khánh'),
+    (28,  6, N'letan3', '2026-09-19', '2026-09-21', 1, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     NULL),
     -- Thang 10 (thu Ha Noi)
-    (29, 21, N'admin',  '2026-10-02', '2026-10-06', N'CheckedOut', N'Paid',   N'Đoàn chuyên gia dự hội thảo'),
-    (30,  3, N'letan1', '2026-10-09', '2026-10-12', N'CheckedOut', N'Paid',   N'Dịp Giải phóng Thủ đô 10/10'),
-    (31, 22, N'letan2', '2026-10-16', '2026-10-19', N'CheckedOut', N'Paid',   NULL),
-    (32, 13, N'letan4', '2026-10-24', '2026-10-27', N'CheckedOut', N'Paid',   NULL),
+    (29, 21, N'admin',  '2026-10-02', '2026-10-06', 6, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Đoàn chuyên gia dự hội thảo'),
+    (30,  3, N'letan1', '2026-10-09', '2026-10-12', 5, N'Website', N'CheckedOut', N'Paid',     N'Transfer', N'Dịp Giải phóng Thủ đô 10/10'),
+    (31, 22, N'letan2', '2026-10-16', '2026-10-19', 2, N'OTA',     N'CheckedOut', N'Paid',     N'Card',     NULL),
+    (32, 13, N'letan4', '2026-10-24', '2026-10-27', 4, N'WalkIn',  N'CheckedOut', N'Paid',     N'Cash',     NULL),
     -- Thang 11
-    (33,  4, N'admin',  '2026-11-06', '2026-11-10', N'CheckedOut', N'Paid',   N'Khách VIP, đón tại sân bay'),
-    (34,  8, N'letan3', '2026-11-13', '2026-11-15', N'CheckedOut', N'Paid',   NULL),
-    (35, 10, N'letan1', '2026-11-26', '2026-11-29', N'CheckedOut', N'Paid',   N'Trả phòng buổi sáng'),
-    (36, 11, N'letan2', '2026-11-27', '2026-12-10', N'CheckedIn',  N'Unpaid', N'Khách công tác từ TP.HCM'),
-    (37,  2, N'letan4', '2026-11-28', '2026-12-11', N'CheckedIn',  N'Unpaid', N'Khách đoàn du lịch'),
+    (33,  4, N'admin',  '2026-11-06', '2026-11-10', 6, N'Phone',   N'CheckedOut', N'Paid',     N'Transfer', N'Khách VIP, đón tại sân bay'),
+    (34,  8, N'letan3', '2026-11-13', '2026-11-15', 3, N'Website', N'CheckedOut', N'Paid',     N'Cash',     NULL),
+    (35, 10, N'letan1', '2026-11-26', '2026-11-29', 4, N'WalkIn',  N'CheckedOut', N'Paid',     N'Transfer', N'Trả phòng buổi sáng'),
+    (36, 11, N'letan2', '2026-11-27', '2026-12-10', 1, N'Phone',   N'CheckedIn',  N'Unpaid',   NULL,       N'Khách công tác từ TP.HCM'),
+    (37,  2, N'letan4', '2026-11-28', '2026-12-11', 5, N'OTA',     N'CheckedIn',  N'Unpaid',   NULL,       N'Khách đoàn du lịch'),
     -- Thang 12 (don dat truoc)
-    (38,  7, N'letan1', '2026-12-01', '2026-12-12', N'Confirmed',  N'Unpaid', N'Lưu trú dài ngày, đến muộn'),
-    (39, 14, N'letan3', '2026-12-09', '2026-12-12', N'Confirmed',  N'Unpaid', N'Đoàn 5 khách'),
-    (40,  1, N'admin',  '2026-12-24', '2026-12-27', N'Confirmed',  N'Unpaid', N'Nghỉ lễ Giáng sinh');
+    (38,  7, N'letan1', '2026-12-01', '2026-12-12', 3, N'Website', N'Confirmed',  N'Unpaid',   NULL,       N'Lưu trú dài ngày, đến muộn'),
+    (39, 14, N'letan3', '2026-12-09', '2026-12-12', 5, N'Phone',   N'Confirmed',  N'Unpaid',   NULL,       N'Đoàn 5 khách'),
+    (40,  1, N'admin',  '2026-12-24', '2026-12-27', 6, N'Website', N'Confirmed',  N'Unpaid',   NULL,       N'Nghỉ lễ Giáng sinh');
 
-INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, Status, PaymentStatus, Note)
+INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status, PaymentStatus, PaymentMethod, CheckedInAt, CheckedOutAt, Note)
 SELECT
     N'HK2026-' + RIGHT(N'0000' + CAST(b.N AS NVARCHAR(10)), 4),
-    c.CustomerID, u.UserID, b.CheckInDate, b.CheckOutDate, b.Status, b.PaymentStatus, b.Note
+    c.CustomerID, u.UserID, b.CheckInDate, b.CheckOutDate, b.GuestCount, b.BookingSource,
+    b.Status, b.PaymentStatus, b.PaymentMethod,
+    CASE WHEN b.Status IN (N'CheckedIn', N'CheckedOut') THEN DATEADD(HOUR, 14, CAST(b.CheckInDate AS DATETIME2)) ELSE NULL END,
+    CASE WHEN b.Status = N'CheckedOut' THEN DATEADD(MINUTE, 690, CAST(b.CheckOutDate AS DATETIME2)) ELSE NULL END,
+    b.Note
 FROM @B AS b
 INNER JOIN (
     SELECT CustomerID, ROW_NUMBER() OVER (ORDER BY CustomerID) AS CustNo

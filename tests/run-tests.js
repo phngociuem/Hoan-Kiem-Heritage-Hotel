@@ -1,0 +1,717 @@
+/*
+ * Bo kiem thu tu dong toan he thong Hoan Kiem Heritage Hotel
+ * Chay bang lenh: npm test (hoac npm.cmd test tren Windows)
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { execFileSync, spawn } = require('node:child_process');
+
+require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
+
+const { sql, getPool, resetPool } = require('../src/config/db');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const TEST_PORT = 3099;
+const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
+
+let passedCount = 0;
+
+function pass(label, detail = '') {
+  passedCount += 1;
+  const suffix = detail ? ` (${detail})` : '';
+  console.log(`  [PASS] ${label}${suffix}`);
+}
+
+function collectJsFiles(dirPath) {
+  const out = [];
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectJsFiles(full));
+    } else if (entry.isFile() && entry.name.endsWith('.js')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+class HttpClient {
+  constructor(baseUrl) {
+    this.baseUrl = baseUrl;
+    this.cookies = new Map();
+  }
+
+  getCookieHeader() {
+    if (this.cookies.size === 0) return '';
+    return Array.from(this.cookies.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
+  }
+
+  storeSetCookies(res) {
+    const rawList = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+    for (const raw of rawList) {
+      const pair = String(raw).split(';')[0];
+      const eqIdx = pair.indexOf('=');
+      if (eqIdx > 0) {
+        const key = pair.slice(0, eqIdx).trim();
+        const val = pair.slice(eqIdx + 1).trim();
+        if (val) {
+          this.cookies.set(key, val);
+        } else {
+          this.cookies.delete(key);
+        }
+      }
+    }
+  }
+
+  async request(urlPath, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    const cookieHeader = this.getCookieHeader();
+    if (cookieHeader) headers.Cookie = cookieHeader;
+    if (options.body && typeof options.body === 'object' && !(options.body instanceof Buffer)) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const res = await fetch(`${this.baseUrl}${urlPath}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body && typeof options.body === 'object' ? JSON.stringify(options.body) : options.body,
+      redirect: 'manual',
+    });
+    this.storeSetCookies(res);
+
+    const contentType = res.headers.get('content-type') || '';
+    const buf = Buffer.from(await res.arrayBuffer());
+    let json = null;
+    if (contentType.includes('application/json')) {
+      json = JSON.parse(buf.toString('utf8'));
+    }
+    return { status: res.status, headers: res.headers, buffer: buf, text: buf.toString('utf8'), json };
+  }
+}
+
+async function waitForServer(timeoutMs = 15000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    try {
+      const res = await fetch(`${BASE_URL}/api/health`);
+      if (res.ok) return;
+    } catch {
+      // Cho server khoi dong
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Server test tren cong ${TEST_PORT} khong phan hoi sau ${timeoutMs}ms.`);
+}
+
+async function runStaticChecks() {
+  console.log('\n1. Kiem tra cu phap JS & HTML inline script...');
+  const jsFiles = [
+    ...collectJsFiles(path.join(ROOT_DIR, 'src')),
+    path.join(ROOT_DIR, 'public', 'js', 'layout.js'),
+  ];
+  for (const file of jsFiles) {
+    execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
+  }
+  pass('node --check toan bo src/ va public/js/layout.js', `${jsFiles.length} files`);
+
+  const htmlFiles = fs
+    .readdirSync(path.join(ROOT_DIR, 'public'))
+    .filter((f) => f.endsWith('.html'))
+    .sort();
+  assert.equal(htmlFiles.length, 11, `Ky vong 11 trang HTML, thuc te co ${htmlFiles.length}`);
+
+  let scriptCount = 0;
+  for (const file of htmlFiles) {
+    const content = fs.readFileSync(path.join(ROOT_DIR, 'public', file), 'utf8');
+    const matches = [...content.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+    for (let i = 0; i < matches.length; i += 1) {
+      const code = matches[i][1];
+      if (code.trim()) {
+        new vm.Script(code, { filename: `${file}#${i}` });
+        scriptCount += 1;
+      }
+    }
+  }
+  pass('Bien dich vm.Script cho tat ca trang HTML', `${htmlFiles.length} HTML, ${scriptCount} inline blocks`);
+}
+
+async function runSqlAudit() {
+  console.log('\n2. Kiem toan CSDL SQL Server (Schema, Views, Triggers, Seed, Doanh thu)...');
+  const pool = await getPool();
+
+  // 2a. Doi tuong CSDL
+  const objRes = await pool.request().query(`
+    SELECT
+      (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo') AND is_ms_shipped = 0) AS TableCount,
+      (SELECT COUNT(*) FROM sys.views WHERE schema_id = SCHEMA_ID('dbo')) AS ViewCount,
+      (SELECT COUNT(*) FROM sys.procedures WHERE schema_id = SCHEMA_ID('dbo') AND is_ms_shipped = 0) AS ProcCount,
+      (SELECT COUNT(*) FROM sys.objects WHERE schema_id = SCHEMA_ID('dbo') AND type IN ('FN','IF','TF')) AS FuncCount,
+      (SELECT COUNT(*) FROM sys.triggers WHERE parent_class = 1) AS TriggerCount
+  `);
+  const objs = objRes.recordset[0];
+  assert.equal(objs.TableCount, 8, 'Phai co dung 8 bang 3NF');
+  assert.equal(objs.ViewCount, 4, 'Phai co dung 4 Views');
+  assert.equal(objs.ProcCount, 2, 'Phai co dung 2 Stored Procedures');
+  assert.equal(objs.FuncCount, 1, 'Phai co dung 1 Scalar Function');
+  assert.equal(objs.TriggerCount, 4, 'Phai co dung 4 Triggers');
+  pass('So luong doi tuong SQL Server khop 100%', '8 tables, 4 views, 2 procs, 1 fn, 4 triggers');
+
+  // 2b. 9 cot bo sung thuc te
+  const colRes = await pool.request().query(`
+    SELECT TABLE_NAME, COLUMN_NAME
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = 'dbo'
+      AND (
+        (TABLE_NAME = 'RoomTypes' AND COLUMN_NAME IN ('AreaSqm', 'BedSummary'))
+        OR (TABLE_NAME = 'Customers' AND COLUMN_NAME IN ('IdType', 'Nationality'))
+        OR (TABLE_NAME = 'Bookings' AND COLUMN_NAME IN ('GuestCount', 'BookingSource', 'PaymentMethod', 'CheckedInAt', 'CheckedOutAt'))
+      )
+  `);
+  assert.equal(colRes.recordset.length, 9, `Thieu cot moi (tim thay ${colRes.recordset.length}/9)`);
+  pass('Xac nhan 9 cot nghiep vu moi trong INFORMATION_SCHEMA.COLUMNS');
+
+  // 2c. So luong hat giong & tinh toan ven du lieu
+  const auditRes = await pool.request().query(`
+    SELECT
+      (SELECT COUNT(*) FROM dbo.Users) AS UsersCount,
+      (SELECT COUNT(*) FROM dbo.RoomTypes) AS RoomTypesCount,
+      (SELECT COUNT(*) FROM dbo.Rooms) AS RoomsCount,
+      (SELECT COUNT(*) FROM dbo.Customers) AS CustomersCount,
+      (SELECT COUNT(*) FROM dbo.Customers WHERE IdType = N'Passport') AS PassportCustomersCount,
+      (SELECT COUNT(*) FROM dbo.Services) AS ServicesCount,
+      (SELECT COUNT(*) FROM dbo.Bookings) AS BookingsCount,
+      (SELECT COUNT(*) FROM dbo.BookingRooms) AS BookingRoomsCount,
+      (SELECT COUNT(*) FROM dbo.BookingServices) AS BookingServicesCount,
+      (
+        SELECT COUNT(*)
+        FROM dbo.Bookings AS b
+        WHERE b.Status <> N'Cancelled'
+          AND ABS(
+            b.TotalAmount - (
+              dbo.fn_CalculateNights(b.CheckInDate, b.CheckOutDate) * ISNULL((
+                SELECT SUM(CAST(br.PricePerNight AS DECIMAL(14, 2)))
+                FROM dbo.BookingRooms AS br WHERE br.BookingID = b.BookingID
+              ), 0)
+              + ISNULL((
+                SELECT SUM(CAST(bs.Quantity AS DECIMAL(14, 2)) * CAST(bs.UnitPrice AS DECIMAL(14, 2)))
+                FROM dbo.BookingServices AS bs WHERE bs.BookingID = b.BookingID
+              ), 0)
+            )
+          ) > 0.01
+      ) AS TotalMismatchCount,
+      (
+        SELECT COUNT(*)
+        FROM dbo.Bookings AS b
+        WHERE b.Status IN (N'Confirmed', N'CheckedIn')
+          AND b.GuestCount > ISNULL((
+            SELECT SUM(rt.MaxGuests)
+            FROM dbo.BookingRooms AS br
+            INNER JOIN dbo.Rooms AS r ON br.RoomID = r.RoomID
+            INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
+            WHERE br.BookingID = b.BookingID
+          ), 0)
+      ) AS CapacityViolationCount,
+      (
+        SELECT COUNT(*)
+        FROM dbo.BookingRooms AS br1
+        INNER JOIN dbo.Bookings AS b1 ON br1.BookingID = b1.BookingID AND b1.Status IN (N'Confirmed', N'CheckedIn')
+        INNER JOIN dbo.BookingRooms AS br2 ON br1.RoomID = br2.RoomID AND br1.BookingID < br2.BookingID
+        INNER JOIN dbo.Bookings AS b2 ON br2.BookingID = b2.BookingID AND b2.Status IN (N'Confirmed', N'CheckedIn')
+        WHERE b1.CheckInDate < b2.CheckOutDate AND b2.CheckInDate < b1.CheckOutDate
+      ) AS OverlapCount
+  `);
+  const a = auditRes.recordset[0];
+  assert.equal(a.UsersCount, 5, 'Users seed >= 5');
+  assert.equal(a.RoomTypesCount, 5, 'RoomTypes = 5');
+  assert.equal(a.RoomsCount, 20, 'Rooms = 20');
+  assert.equal(a.CustomersCount, 25, 'Customers = 25');
+  assert.equal(a.PassportCustomersCount, 4, 'PassportCustomers = 4');
+  assert.equal(a.ServicesCount, 18, 'Services = 18');
+  assert.equal(a.BookingsCount, 40, 'Bookings = 40');
+  assert.equal(a.BookingRoomsCount, 59, 'BookingRooms = 59');
+  assert.equal(a.BookingServicesCount, 66, 'BookingServices = 66');
+  assert.equal(a.TotalMismatchCount, 0, 'TotalAmount mismatch phai bang 0');
+  assert.equal(a.CapacityViolationCount, 0, 'Capacity violation phai bang 0');
+  assert.equal(a.OverlapCount, 0, 'Date overlap phai bang 0');
+  pass('Toan ven du lieu mau & khong co sai lech TotalAmount / Capacity / Overlap');
+
+  // 2d. Doi chieu doanh thu 4 nguon (Bookings, vw_BookingInvoiceDetail, vw_RevenueSummary, sp_GetRevenueReport)
+  const revDirect = Number((await pool.request().query(`SELECT SUM(TotalAmount) AS T FROM dbo.Bookings WHERE Status <> N'Cancelled'`)).recordset[0].T);
+  const revInv = Number((await pool.request().query(`SELECT SUM(TotalAmount) AS T FROM dbo.vw_BookingInvoiceDetail WHERE Status <> N'Cancelled'`)).recordset[0].T);
+  const revSummary = Number((await pool.request().query(`SELECT SUM(TotalAmount) AS T FROM dbo.vw_RevenueSummary`)).recordset[0].T);
+  const spRes = await pool.request().input('PeriodType', sql.NVarChar(10), 'year').execute('dbo.sp_GetRevenueReport');
+  const revSp = spRes.recordset.reduce((s, row) => s + Number(row.TotalRevenue || 0), 0);
+  assert.equal(revDirect, revInv, 'Bookings vs vw_BookingInvoiceDetail khong khop');
+  assert.equal(revDirect, revSummary, 'Bookings vs vw_RevenueSummary khong khop');
+  assert.equal(revDirect, revSp, 'Bookings vs sp_GetRevenueReport khong khop');
+  pass('Doi chieu doanh thu 4 nguon khop nhau tuyet doi', `${revDirect.toLocaleString('en-US')} VND`);
+
+  // 2e. Q08 theo tang (MIN < AVG < MAX), Q10, Q11, Q12
+  const q08 = await pool.request().query(`
+    SELECT r.Floor, COUNT(r.RoomID) AS Rooms, MIN(rt.BasePrice) AS MinP, AVG(rt.BasePrice) AS AvgP, MAX(rt.BasePrice) AS MaxP
+    FROM dbo.Rooms AS r
+    INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
+    GROUP BY r.Floor
+    HAVING COUNT(r.RoomID) >= 1
+    ORDER BY r.Floor ASC
+  `);
+  assert.equal(q08.recordset.length, 4, 'Q08 phai tra ve du 4 tang');
+  assert.ok(q08.recordset.some((row) => Number(row.MinP) < Number(row.AvgP) && Number(row.AvgP) < Number(row.MaxP)), 'Q08 phai co tang thoa MIN < AVG < MAX');
+
+  const q10 = await pool.request().query(`
+    SELECT c.CustomerID FROM dbo.Customers AS c
+    LEFT JOIN dbo.Bookings AS b ON c.CustomerID = b.CustomerID
+    WHERE b.BookingID IS NULL
+  `);
+  assert.ok(q10.recordset.length >= 3, 'Q10 phai tim duoc it nhat 3 khach chua dat phong');
+
+  const q11 = await pool.request().query(`
+    SELECT r.RoomID, rt.BasePrice
+    FROM dbo.Rooms AS r INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
+    WHERE rt.BasePrice = (SELECT MAX(BasePrice) FROM dbo.RoomTypes)
+  `);
+  assert.ok(q11.recordset.length >= 1, 'Q11 phai tim thay hang phong dat nhat');
+
+  const q12 = await pool.request().query(`
+    ;WITH ServiceCounts AS (
+      SELECT ServiceID, COUNT(*) AS Cnt FROM dbo.BookingServices GROUP BY ServiceID
+    )
+    SELECT s.ServiceID, ISNULL(sc.Cnt, 0) AS Cnt
+    FROM dbo.Services AS s LEFT JOIN ServiceCounts AS sc ON s.ServiceID = sc.ServiceID
+  `);
+  assert.equal(q12.recordset.length, 18, 'Q12 phai duyet du 18 dich vu');
+  pass('Cac truy van Q08 (4 tang), Q10, Q11, Q12 hoat dong dung');
+
+  // 2f. Kiem thu CHECK constraints & Trigger capacity trong TRANSACTION + ROLLBACK
+  const runExpectingReject = async (label, queryFn) => {
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    let rejected = false;
+    try {
+      await queryFn(new sql.Request(tx));
+    } catch {
+      rejected = true;
+    } finally {
+      try {
+        await tx.rollback();
+      } catch {
+        // Neu trigger da ROLLBACK TRANSACTION truoc do thi bo qua
+      }
+    }
+    assert.equal(rejected, true, label);
+  };
+
+  await runExpectingReject('CK_Customers_IdentityFormat phai chan CCCD 5 so', (req) =>
+    req.query(`
+      INSERT INTO dbo.Customers (FullName, Phone, IdType, IdentityNumber, Nationality)
+      VALUES (N'Test Loi CCCD', N'0999888777', N'CCCD', N'12345', N'Việt Nam');
+    `)
+  );
+
+  await runExpectingReject('CK_Bookings_PaymentSync phai chan Paid khi PaymentMethod IS NULL', (req) =>
+    req.query(`
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, Status, PaymentStatus, PaymentMethod)
+      VALUES (N'HK-TEST-ERR', 1, 1, '2026-12-20', '2026-12-21', N'CheckedOut', N'Paid', NULL);
+    `)
+  );
+
+  const activeBk = (await pool.request().query(`SELECT TOP (1) BookingID FROM dbo.Bookings WHERE Status IN (N'Confirmed', N'CheckedIn') ORDER BY BookingID`)).recordset[0];
+  assert.ok(activeBk, 'Phai co it nhat 1 don Confirmed/CheckedIn trong du lieu mau');
+  await runExpectingReject('trg_Bookings_UpdateDatesOrStatus phai chan GuestCount vuot MaxGuests', (req) =>
+    req.input('BID', sql.Int, activeBk.BookingID).query(`
+      UPDATE dbo.Bookings SET GuestCount = 99 WHERE BookingID = @BID;
+    `)
+  );
+  pass('CK_Customers_IdentityFormat, CK_Bookings_PaymentSync & Trigger suc chua chan loi dung');
+}
+
+async function runHttpAndLifecycleTests() {
+  console.log(`\n3. Khoi chay server co lap tren cong ${TEST_PORT} va kiem thu HTTP/RBAC/Backup-Restore...`);
+  const serverProc = spawn(process.execPath, [path.join(ROOT_DIR, 'src', 'app.js')], {
+    cwd: ROOT_DIR,
+    env: { ...process.env, PORT: String(TEST_PORT) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  let serverLogs = '';
+  serverProc.stdout.on('data', (chunk) => { serverLogs += chunk.toString(); });
+  serverProc.stderr.on('data', (chunk) => { serverLogs += chunk.toString(); });
+
+  const pool = await getPool();
+  const createdTempSql = { userId: null, bookingId: null, customerId: null };
+  let tempBackupPath = null;
+
+  try {
+    await waitForServer();
+    pass(`Server test san sang tai ${BASE_URL}`);
+
+    const anon = new HttpClient(BASE_URL);
+    const staff = new HttpClient(BASE_URL);
+    const admin = new HttpClient(BASE_URL);
+
+    // 3a. Tat ca 11 trang HTML & static assets tra 200
+    const pages = [
+      '/login.html', '/dashboard.html', '/rooms.html', '/users.html',
+      '/customers.html', '/services.html', '/bookings.html', '/booking-form.html',
+      '/reports.html', '/invoice.html', '/backup.html',
+      '/css/style.css', '/js/layout.js',
+    ];
+    for (const p of pages) {
+      const res = await anon.request(p);
+      assert.equal(res.status, 200, `GET ${p} phai tra 200 (thuc te ${res.status})`);
+    }
+    pass('Toan bo 11 trang HTML & CSS/JS static assets tra 200 OK');
+
+    // 3b. Chua dang nhap bi chan 401
+    for (const p of ['/api/rooms', '/api/users', '/api/bookings/search', '/api/backup/list']) {
+      const res = await anon.request(p);
+      assert.equal(res.status, 401, `Chua login goi ${p} phai tra 401`);
+    }
+    pass('API chan truy cap chua dang nhap (401)');
+
+    // 3c. Dang nhap Staff (letan1) va kiem tra RBAC 403
+    const staffLogin = await staff.request('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'letan1', password: 'Staff@123' },
+    });
+    assert.equal(staffLogin.status, 200, 'Staff dang nhap phai thanh cong');
+    assert.equal((await staff.request('/api/rooms')).status, 200, 'Staff xem phong phai 200');
+    assert.equal((await staff.request('/api/reports/invoice/1')).status, 200, 'Staff xem hoa don khach phai 200');
+    for (const [method, url, body] of [
+      ['GET', '/api/users'],
+      ['GET', '/api/backup/list'],
+      ['GET', '/api/reports/revenue'],
+      ['GET', '/api/reports/top'],
+      ['GET', '/api/reports/export/csv'],
+      ['POST', '/api/room-types', { typeName: 'X', basePrice: 100000, maxGuests: 2, areaSqm: 20, bedSummary: '1 giuong' }],
+      ['POST', '/api/services', { serviceName: 'X', category: 'Khác', unitPrice: 10000, unit: 'Lượt' }],
+      ['DELETE', '/api/bookings/1?permanent=true'],
+    ]) {
+      const res = await staff.request(url, { method, body });
+      assert.equal(res.status, 403, `Staff goi ${method} ${url} phai bi chan 403 (nhan ${res.status})`);
+    }
+    pass('Phan quyen Staff RBAC: xem hoa don khach 200, chan 403 doanh thu & route Admin');
+
+    // 3d. Dang nhap Admin
+    const adminLogin = await admin.request('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: 'Admin@123' },
+    });
+    assert.equal(adminLogin.status, 200, 'Admin dang nhap phai thanh cong');
+
+    // 3e. SQL Injection & UTF-8 BOM CSV
+    const sqliPayload = encodeURIComponent("' OR 1=1; DROP TABLE dbo.Users; --");
+    const sqliBk = await admin.request(`/api/bookings/search?keyword=${sqliPayload}`);
+    const sqliCust = await admin.request(`/api/customers?q=${sqliPayload}`);
+    assert.equal(sqliBk.status, 200, 'SQLi tren bookings search phai an toan');
+    assert.equal(sqliCust.status, 200, 'SQLi tren customers phai an toan');
+    assert.equal((await pool.request().query('SELECT COUNT(*) AS C FROM dbo.Users')).recordset[0].C >= 5, true);
+
+    const csvRes = await admin.request('/api/reports/export/csv?periodType=month');
+    assert.equal(csvRes.status, 200, 'Export CSV phai tra 200');
+    assert.equal(csvRes.buffer[0], 0xef, 'CSV byte 0 phai la UTF-8 BOM (0xEF)');
+    assert.equal(csvRes.buffer[1], 0xbb, 'CSV byte 1 phai la UTF-8 BOM (0xBB)');
+    assert.equal(csvRes.buffer[2], 0xbf, 'CSV byte 2 phai la UTF-8 BOM (0xBF)');
+
+    // Kiem thu an toan prototype key, du lieu phong day du, tim theo quoc tich & gio dia phuong hoa don
+    assert.equal((await admin.request('/api/rooms?sort=toString')).status, 200, 'Allowlist sort=toString khong duoc loi 500');
+    assert.equal((await admin.request('/api/customers?q=a&searchField=toString')).status, 200, 'Allowlist searchField=toString khong duoc loi 500');
+    assert.equal((await admin.request('/api/services?sort=constructor')).status, 200, 'Allowlist services sort=constructor khong duoc loi 500');
+
+    const roomsListRes = await admin.request('/api/rooms?page=1&pageSize=20');
+    assert.equal(roomsListRes.status, 200);
+    assert.ok(roomsListRes.json.items.every((r) => r.AreaSqm >= 10 && r.BedSummary && r.Description), 'GET /api/rooms phai tra du AreaSqm, BedSummary, Description');
+    assert.ok(roomsListRes.json.items.some((r) => r.AreaSqm > 22), 'Phai co phong dien tich > 22m2');
+
+    const natRes = await admin.request(`/api/customers?searchField=nationality&q=${encodeURIComponent('Anh')}`);
+    assert.equal(natRes.status, 200);
+    assert.ok(natRes.json.items.length >= 1 && natRes.json.items.every((c) => c.Nationality === 'Anh'), 'Tim theo Quoc tich Anh chi duoc tra khach quoc tich Anh');
+
+    const invSeedRes = await admin.request('/api/reports/invoice/1');
+    assert.equal(invSeedRes.status, 200);
+    assert.ok(String(invSeedRes.json.booking.CheckedInAt).includes('14:00:00'), `CheckedInAt khong duoc lech +7h: ${invSeedRes.json.booking.CheckedInAt}`);
+    assert.ok(String(invSeedRes.json.booking.CheckedOutAt).includes('11:30:00'), `CheckedOutAt khong duoc lech +7h: ${invSeedRes.json.booking.CheckedOutAt}`);
+    pass('Chong SQLi, an toan prototype, spec phong/quoc tich/gio dia phuong & UTF-8 BOM CSV');
+
+    // 3f. Users CRUD + Change Password + Lock IsActive=0
+    const tempUsername = `autotest_${Date.now()}`;
+    const createUserRes = await admin.request('/api/users', {
+      method: 'POST',
+      body: { username: tempUsername, fullName: 'Nhan Vien Test', role: 'Staff', password: 'InitUser@123' },
+    });
+    assert.equal(createUserRes.status, 201, `Tao user moi phai tra 201: ${createUserRes.text}`);
+    createdTempSql.userId = createUserRes.json.item.UserID;
+    assert.equal(createUserRes.json.item.PasswordHash, undefined, 'Khong duoc tra ve PasswordHash');
+
+    const tempClient = new HttpClient(BASE_URL);
+    assert.equal((await tempClient.request('/api/auth/login', {
+      method: 'POST',
+      body: { username: tempUsername, password: 'InitUser@123' },
+    })).status, 200, 'User moi dang nhap duoc');
+
+    const chgPwRes = await tempClient.request('/api/auth/change-password', {
+      method: 'POST',
+      body: { currentPassword: 'InitUser@123', newPassword: 'NewPass@123' },
+    });
+    assert.equal(chgPwRes.status, 200, 'Tu doi mat khau phai thanh cong');
+
+    // Khoa tai khoan: phien da dang nhap truoc do (tempClient) phai bi thu hoi ngay lap tuc (401)
+    const lockRes = await admin.request(`/api/users/${createdTempSql.userId}/active`, {
+      method: 'PATCH',
+      body: { isActive: false },
+    });
+    assert.equal(lockRes.status, 200, 'Khoa user phai 200');
+    const staleSessionRes = await tempClient.request('/api/auth/me');
+    assert.equal(staleSessionRes.status, 401, 'Session cua tai khoan vua bi khoa phai bi chan 401 ngay lap tuc');
+    const lockedLogin = await (new HttpClient(BASE_URL)).request('/api/auth/login', {
+      method: 'POST',
+      body: { username: tempUsername, password: 'NewPass@123' },
+    });
+    assert.ok(lockedLogin.status === 401 || lockedLogin.status === 403, 'User bi khoa khong duoc dang nhap');
+    await pool.request().input('UID', sql.Int, createdTempSql.userId).query('DELETE FROM dbo.Users WHERE UserID = @UID');
+    createdTempSql.userId = null;
+    pass('Users CRUD, doi mat khau & thu hoi session ngay khi khoa (IsActive=0)');
+
+    // 3g. Tao khach Passport -> Walk-in Check-in ngay -> Invoice -> Check-out Transfer -> Cleaning -> Available
+    const dateRow = (await pool.request().query(`
+      SELECT CONVERT(VARCHAR(10), GETDATE(), 23) AS TodayStr,
+             CONVERT(VARCHAR(10), DATEADD(DAY, 1, GETDATE()), 23) AS TomorrowStr
+    `)).recordset[0];
+
+    const custRes = await admin.request('/api/customers', {
+      method: 'POST',
+      body: {
+        fullName: 'Kenji Sato Test',
+        phone: '0989999888',
+        idType: 'Passport',
+        identityNumber: 'JP99887766',
+        nationality: 'Nhật Bản',
+        address: 'Tokyo, Japan',
+      },
+    });
+    assert.equal(custRes.status, 201, `Tao khach Passport phai tra 201: ${custRes.text}`);
+    createdTempSql.customerId = custRes.json.item.CustomerID;
+
+    const availRes = await admin.request(`/api/rooms/available?checkIn=${dateRow.TodayStr}&checkOut=${dateRow.TomorrowStr}`);
+    assert.equal(availRes.status, 200);
+    const chosenRoom = availRes.json.items.find((r) => r.Status === 'Available' && r.MaxGuests >= 2);
+    assert.ok(chosenRoom, 'Phai co it nhat 1 phong Available trong ngay hom nay de test Walk-in');
+
+    // Test capacity limit API rejection first
+    const overCapRes = await admin.request('/api/bookings', {
+      method: 'POST',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: dateRow.TodayStr,
+        checkOutDate: dateRow.TomorrowStr,
+        guestCount: chosenRoom.MaxGuests + 5,
+        bookingSource: 'WalkIn',
+        checkInNow: true,
+        roomIds: [chosenRoom.RoomID],
+        services: [],
+      },
+    });
+    assert.equal(overCapRes.status, 400, 'API phai chan vuot suc chua phong');
+
+    // Walk-in booking thanh cong
+    const walkInRes = await admin.request('/api/bookings', {
+      method: 'POST',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: dateRow.TodayStr,
+        checkOutDate: dateRow.TomorrowStr,
+        guestCount: 2,
+        bookingSource: 'WalkIn',
+        checkInNow: true,
+        note: 'Walk-in test',
+        roomIds: [chosenRoom.RoomID],
+        services: [],
+      },
+    });
+    assert.equal(walkInRes.status, 201, `Walk-in checkInNow phai tra 201: ${walkInRes.text}`);
+    createdTempSql.bookingId = walkInRes.json.bookingId;
+
+    const roomOccupied = (await pool.request().input('RID', sql.Int, chosenRoom.RoomID).query('SELECT Status FROM dbo.Rooms WHERE RoomID = @RID')).recordset[0].Status;
+    assert.equal(roomOccupied, 'Occupied', 'Sau checkInNow, phong phai doi sang Occupied');
+
+    const invRes = await admin.request(`/api/reports/invoice/${createdTempSql.bookingId}`);
+    assert.equal(invRes.status, 200);
+    assert.equal(invRes.json.booking.IdType, 'Passport');
+    assert.equal(invRes.json.booking.Nationality, 'Nhật Bản');
+    assert.equal(invRes.json.booking.GuestCount, 2);
+    assert.equal(invRes.json.booking.BookingSource, 'WalkIn');
+    assert.ok(invRes.json.rooms[0].AreaSqm >= 10 && invRes.json.rooms[0].BedSummary, 'Invoice room phai co AreaSqm & BedSummary');
+
+    // Check-out voi Transfer -> phong sang Cleaning
+    const outRes = await admin.request(`/api/bookings/${createdTempSql.bookingId}/status`, {
+      method: 'PATCH',
+      body: { status: 'CheckedOut', paymentMethod: 'Transfer' },
+    });
+    assert.equal(outRes.status, 200, `Check-out phai 200: ${outRes.text}`);
+
+    const bkOut = (await pool.request().input('BID', sql.Int, createdTempSql.bookingId).query('SELECT Status, PaymentStatus, PaymentMethod, CheckedInAt, CheckedOutAt FROM dbo.Bookings WHERE BookingID = @BID')).recordset[0];
+    assert.equal(bkOut.Status, 'CheckedOut');
+    assert.equal(bkOut.PaymentStatus, 'Paid');
+    assert.equal(bkOut.PaymentMethod, 'Transfer');
+    assert.ok(bkOut.CheckedInAt && bkOut.CheckedOutAt, 'Phai luu du CheckedInAt va CheckedOutAt');
+
+    const roomCleaning = (await pool.request().input('RID', sql.Int, chosenRoom.RoomID).query('SELECT Status FROM dbo.Rooms WHERE RoomID = @RID')).recordset[0].Status;
+    assert.equal(roomCleaning, 'Cleaning', 'Sau Check-out, phong phai chuyen sang Cleaning');
+
+    // Don xong -> Available
+    const cleanDoneRes = await admin.request(`/api/rooms/${chosenRoom.RoomID}/status`, {
+      method: 'PATCH',
+      body: { status: 'Available' },
+    });
+    assert.equal(cleanDoneRes.status, 200);
+
+    // Xoa don & khach tam
+    await pool.request().input('BID', sql.Int, createdTempSql.bookingId).query(`
+      DELETE FROM dbo.BookingServices WHERE BookingID = @BID;
+      DELETE FROM dbo.BookingRooms WHERE BookingID = @BID;
+      DELETE FROM dbo.Bookings WHERE BookingID = @BID;
+    `);
+    createdTempSql.bookingId = null;
+
+    // Test hoi quy PUT /api/bookings/:id rut ngan ngay + doi sang phong ban tren khoang ngay cu
+    const futureDates = (await pool.request().query(`
+      SELECT CONVERT(VARCHAR(10), DATEADD(DAY, 30, GETDATE()), 23) AS D1,
+             CONVERT(VARCHAR(10), DATEADD(DAY, 31, GETDATE()), 23) AS D2,
+             CONVERT(VARCHAR(10), DATEADD(DAY, 32, GETDATE()), 23) AS D3,
+             CONVERT(VARCHAR(10), DATEADD(DAY, 33, GETDATE()), 23) AS D4
+    `)).recordset[0];
+    const futAvail = await admin.request(`/api/rooms/available?checkIn=${futureDates.D1}&checkOut=${futureDates.D4}`);
+    assert.ok(futAvail.json.items.length >= 2, 'Can it nhat 2 phong trong tuong lai de test doi ngay + doi phong');
+    const [rA, rB] = futAvail.json.items;
+    const b1Res = await admin.request('/api/bookings', {
+      method: 'POST',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: futureDates.D1,
+        checkOutDate: futureDates.D4,
+        guestCount: 1,
+        bookingSource: 'Website',
+        roomIds: [rA.RoomID],
+        services: [],
+      },
+    });
+    assert.equal(b1Res.status, 201);
+    const b2Res = await admin.request('/api/bookings', {
+      method: 'POST',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: futureDates.D3,
+        checkOutDate: futureDates.D4,
+        guestCount: 1,
+        bookingSource: 'Phone',
+        roomIds: [rB.RoomID],
+        services: [],
+      },
+    });
+    assert.equal(b2Res.status, 201);
+
+    try {
+      const swapRes = await admin.request(`/api/bookings/${b1Res.json.bookingId}`, {
+        method: 'PUT',
+        body: {
+          customerId: createdTempSql.customerId,
+          checkInDate: futureDates.D1,
+          checkOutDate: futureDates.D2,
+          guestCount: 1,
+          bookingSource: 'Website',
+          roomIds: [rB.RoomID],
+          services: [],
+        },
+      });
+      assert.equal(swapRes.status, 200, `PUT rut ngan ngay + doi sang phong B khong duoc loi 409 gia: ${swapRes.text}`);
+    } finally {
+      await pool.request()
+        .input('B1', sql.Int, b1Res.json.bookingId)
+        .input('B2', sql.Int, b2Res.json.bookingId)
+        .query(`
+          DELETE FROM dbo.BookingServices WHERE BookingID IN (@B1, @B2);
+          DELETE FROM dbo.BookingRooms WHERE BookingID IN (@B1, @B2);
+          DELETE FROM dbo.Bookings WHERE BookingID IN (@B1, @B2);
+        `);
+    }
+
+    await pool.request().input('CID', sql.Int, createdTempSql.customerId).query('DELETE FROM dbo.Customers WHERE CustomerID = @CID;');
+    createdTempSql.customerId = null;
+    pass('Luong Walk-in (Passport), doi ngay + doi phong PUT, Invoice, Check-out -> Cleaning -> Available');
+
+    // 3h. Backup -> Mutate Room 101 Note -> Restore -> GET /api/rooms (verify resetPool())
+    const origNote = (await pool.request().query(`SELECT Note FROM dbo.Rooms WHERE RoomNumber = N'101'`)).recordset[0].Note;
+    const bakCreateRes = await admin.request('/api/backup/create', { method: 'POST', body: {} });
+    assert.equal(bakCreateRes.status, 201, `Tao backup phai tra 201: ${bakCreateRes.text}`);
+    const bakName = bakCreateRes.json.backup.fileName;
+    if (bakCreateRes.json.backup.location === 'local') {
+      const candidate = path.join(ROOT_DIR, 'backup', bakName);
+      if (fs.existsSync(candidate)) tempBackupPath = candidate;
+    }
+
+    await pool.request().query(`UPDATE dbo.Rooms SET Note = N'__MUTATED_BY_TEST__' WHERE RoomNumber = N'101'`);
+    const restoreRes = await admin.request('/api/backup/restore', {
+      method: 'POST',
+      body: { fileName: bakName },
+    });
+    assert.equal(restoreRes.status, 200, `Restore phai tra 200: ${restoreRes.text}`);
+
+    const afterRoomsRes = await admin.request('/api/rooms?page=1&pageSize=20');
+    assert.equal(afterRoomsRes.status, 200, 'GET /api/rooms ngay sau Restore phai tra 200 (chung minh resetPool() hoat dong)');
+    const room101 = afterRoomsRes.json.items.find((r) => r.RoomNumber === '101');
+    assert.equal(room101.Note, origNote, 'Note phong 101 phai quay ve trang thai truoc mutation sau Restore');
+    pass('Vong lap Backup -> Thay doi du lieu -> Restore -> resetPool() GET /api/rooms thanh cong');
+  } finally {
+    // Don dep tat ca du lieu tam neu co loi giua chung
+    try {
+      if (createdTempSql.bookingId) {
+        await pool.request().input('BID', sql.Int, createdTempSql.bookingId).query(`
+          DELETE FROM dbo.BookingServices WHERE BookingID = @BID;
+          DELETE FROM dbo.BookingRooms WHERE BookingID = @BID;
+          DELETE FROM dbo.Bookings WHERE BookingID = @BID;
+        `);
+      }
+      if (createdTempSql.customerId) {
+        await pool.request().input('CID', sql.Int, createdTempSql.customerId).query('DELETE FROM dbo.Customers WHERE CustomerID = @CID;');
+      }
+      if (createdTempSql.userId) {
+        await pool.request().input('UID', sql.Int, createdTempSql.userId).query('DELETE FROM dbo.Users WHERE UserID = @UID;');
+      }
+    } catch {
+      // Bo qua loi don dep neu DB dang dong
+    }
+    if (tempBackupPath && fs.existsSync(tempBackupPath)) {
+      try {
+        fs.unlinkSync(tempBackupPath);
+      } catch {
+        // Bo qua neu khong xoa duoc file tam
+      }
+    }
+    serverProc.kill('SIGTERM');
+    setTimeout(() => {
+      if (!serverProc.killed) serverProc.kill('SIGKILL');
+    }, 1000).unref();
+  }
+}
+
+async function main() {
+  console.log('=== HOAN KIEM HERITAGE HOTEL — AUTOMATED TEST SUITE ===');
+  try {
+    await runStaticChecks();
+    await runSqlAudit();
+    await runHttpAndLifecycleTests();
+    console.log(`\nTAT CA ${passedCount} NHOM KIEM THU DEU DAT (100% PASS)!`);
+    await resetPool();
+    process.exit(0);
+  } catch (err) {
+    console.error('\n[TEST FAILED]:', err && err.stack ? err.stack : err);
+    await resetPool();
+    process.exit(1);
+  }
+}
+
+main();
