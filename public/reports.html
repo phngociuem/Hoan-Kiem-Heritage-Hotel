@@ -467,46 +467,47 @@
             </section>
 
             <section class="row g-4" aria-label="Bảng phân tích thị trường khách và top dịch vụ">
-              <div class="col-lg-5">
+              <div class="col-xl-6">
                 <div class="card-panel p-3 h-100">
                   <div class="d-flex justify-content-between align-items-center mb-3">
                     <h3 class="h6 fw-bold mb-0">Cơ cấu Khách hàng theo Quốc tịch</h3>
                     <span class="small text-muted" id="nationalityMeta">--</span>
                   </div>
                   <div class="table-responsive">
-                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.85rem;">
+                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.82rem;">
                       <thead>
                         <tr>
                           <th>Quốc tịch</th>
                           <th>Phân khúc</th>
-                          <th class="text-center">Số đơn</th>
-                          <th class="text-end">Doanh thu (VNĐ)</th>
+                          <th class="text-center text-nowrap">Khách</th>
+                          <th class="text-center text-nowrap">Đơn</th>
+                          <th class="text-end text-nowrap">Doanh thu (VNĐ)</th>
                         </tr>
                       </thead>
                       <tbody id="nationalityTableBody">
-                        <tr><td colspan="4" class="text-center text-muted py-4">Đang tải...</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted py-4">Đang tải...</td></tr>
                       </tbody>
                     </table>
                   </div>
                 </div>
               </div>
 
-              <div class="col-lg-7">
+              <div class="col-xl-6">
                 <div class="card-panel p-3 h-100">
                   <div class="d-flex justify-content-between align-items-center mb-3">
                     <h3 class="h6 fw-bold mb-0">Top Dịch vụ phát sinh doanh thu cao nhất</h3>
                     <span class="small text-muted" id="topServicesMeta">--</span>
                   </div>
                   <div class="table-responsive">
-                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.85rem;">
+                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.82rem;">
                       <thead>
                         <tr>
-                          <th style="width: 44px;">#</th>
+                          <th style="width: 38px;">#</th>
                           <th>Dịch vụ</th>
                           <th>Nhóm</th>
-                          <th class="text-center">Lượt dùng</th>
-                          <th class="text-center">Số lượng</th>
-                          <th class="text-end">Doanh thu (VNĐ)</th>
+                          <th class="text-center text-nowrap">Lượt</th>
+                          <th class="text-center text-nowrap">SL</th>
+                          <th class="text-end text-nowrap">Doanh thu (VNĐ)</th>
                         </tr>
                       </thead>
                       <tbody id="topServicesBody">
@@ -969,7 +970,7 @@
 
       const natBody = document.getElementById('nationalityTableBody');
       if (!byNat.length) {
-        natBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Chưa có dữ liệu khách lưu trú.</td></tr>';
+        natBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Chưa có dữ liệu khách lưu trú.</td></tr>';
       } else {
         natBody.innerHTML = byNat
           .map((row) => {
@@ -980,6 +981,7 @@
               <tr>
                 <td class="fw-semibold text-dark">${escapeHtml(row.Nationality)}</td>
                 <td>${segBadge}</td>
+                <td class="text-center">${escapeHtml(row.CustomerCount)}</td>
                 <td class="text-center fw-semibold">${escapeHtml(row.BookingCount)}</td>
                 <td class="text-end fw-semibold text-primary tabular-nums text-nowrap">${formatVND(row.TotalRevenue)}</td>
               </tr>

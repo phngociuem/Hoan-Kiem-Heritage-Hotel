@@ -387,18 +387,12 @@ router.get('/rooms', requireLogin, async (req, res) => {
         ab.BookingID AS ActiveBookingID,
         ab.BookingCode AS ActiveBookingCode,
         ab.ActiveCustomerName,
-        ab.ActiveCustomerPhone,
-        ab.ActiveCheckInDate,
-        ab.ActiveCheckOutDate,
-        ab.ActiveGuestCount`
+        ab.ActiveCheckOutDate`
       : `,
         NULL AS ActiveBookingID,
         NULL AS ActiveBookingCode,
         NULL AS ActiveCustomerName,
-        NULL AS ActiveCustomerPhone,
-        NULL AS ActiveCheckInDate,
-        NULL AS ActiveCheckOutDate,
-        NULL AS ActiveGuestCount`;
+        NULL AS ActiveCheckOutDate`;
 
     const activeBookingApplySql = hasBookings
       ? `
@@ -407,10 +401,7 @@ router.get('/rooms', requireLogin, async (req, res) => {
           b.BookingID,
           b.BookingCode,
           c.FullName AS ActiveCustomerName,
-          c.Phone AS ActiveCustomerPhone,
-          CONVERT(CHAR(10), b.CheckInDate, 23) AS ActiveCheckInDate,
-          CONVERT(CHAR(10), b.CheckOutDate, 23) AS ActiveCheckOutDate,
-          b.GuestCount AS ActiveGuestCount
+          CONVERT(CHAR(10), b.CheckOutDate, 23) AS ActiveCheckOutDate
         FROM dbo.BookingRooms AS br
         INNER JOIN dbo.Bookings AS b
           ON br.BookingID = b.BookingID

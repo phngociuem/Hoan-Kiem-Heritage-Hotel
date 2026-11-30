@@ -450,6 +450,7 @@ async function runHttpAndLifecycleTests() {
     const intlSegRes = await admin.request('/api/customers?segment=intl&pageSize=20');
     assert.equal(intlSegRes.status, 200);
     assert.ok(intlSegRes.json.items.length >= 4 && intlSegRes.json.items.every((c) => c.IdType === 'Passport' || c.Nationality !== 'Việt Nam'), 'Segment intl chi tra khach quoc te');
+    assert.ok(intlSegRes.json.summary.intlCustomers >= 4 && intlSegRes.json.summary.vipCustomersCount >= 1, 'Summary customers phai co intlCustomers & vipCustomersCount');
     const noBkSegRes = await admin.request('/api/customers?segment=noBooking&pageSize=20');
     assert.equal(noBkSegRes.status, 200);
     assert.ok(noBkSegRes.json.items.length >= 3, 'Segment noBooking phai khop Q10 (>= 3 khach)');
@@ -461,6 +462,10 @@ async function runHttpAndLifecycleTests() {
     assert.equal(insightsRes.status, 200);
     assert.ok(Array.isArray(insightsRes.json.byBookingSource) && insightsRes.json.byBookingSource.length >= 1);
     assert.ok(Array.isArray(insightsRes.json.byPaymentMethod) && insightsRes.json.byPaymentMethod.length >= 1);
+    assert.ok(Array.isArray(insightsRes.json.byNationality) && insightsRes.json.byNationality.length >= 1);
+    const natNames = insightsRes.json.byNationality.map((r) => r.Nationality);
+    assert.equal(new Set(natNames).size, natNames.length, 'byNationality khong duoc tach doi cung quoc tich thanh 2 dong');
+    assert.ok(insightsRes.json.byNationality.every((r) => Number(r.CustomerCount) >= 1), 'byNationality phai co CustomerCount >= 1');
     assert.ok(Array.isArray(insightsRes.json.topServices) && insightsRes.json.topServices.length >= 1);
     const srcTotalRev = insightsRes.json.byBookingSource.reduce((s, r) => s + Number(r.TotalRevenue || 0), 0);
     const payTotalRev = insightsRes.json.byPaymentMethod.reduce((s, r) => s + Number(r.TotalAmount || 0), 0);
@@ -578,6 +583,9 @@ async function runHttpAndLifecycleTests() {
     const occupiedTile = activeRoomsRes.json.items.find((r) => r.RoomID === chosenRoom.RoomID);
     assert.equal(occupiedTile.ActiveBookingID, createdTempSql.bookingId, 'GET /api/rooms phai tra ActiveBookingID cho phong Occupied');
     assert.equal(occupiedTile.ActiveCustomerName, 'Kenji Sato Test', 'GET /api/rooms phai tra ten khach dang o');
+    assert.equal(occupiedTile.ActiveCustomerPhone, undefined, 'GET /api/rooms khong duoc tra thua ActiveCustomerPhone');
+    assert.equal(occupiedTile.ActiveCheckInDate, undefined, 'GET /api/rooms khong duoc tra thua ActiveCheckInDate');
+    assert.equal(occupiedTile.ActiveGuestCount, undefined, 'GET /api/rooms khong duoc tra thua ActiveGuestCount');
 
     const invRes = await admin.request(`/api/reports/invoice/${createdTempSql.bookingId}`);
     assert.equal(invRes.status, 200);

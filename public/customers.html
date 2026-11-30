@@ -48,7 +48,7 @@
               <div>
                 <div class="kpi-title">Tổng số khách hàng</div>
                 <div class="kpi-number mt-1" id="statTotalCustomers">--</div>
-                <div class="kpi-note">Hồ sơ trong CSDL</div>
+                <div class="kpi-note" id="statTotalCustomersNote">Hồ sơ trong CSDL</div>
               </div>
               <span class="kpi-icon kpi-icon-navy" aria-hidden="true">
                 <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -119,11 +119,11 @@
         <!-- PHAN TIM KIEM VA LOC -->
         <section class="card-panel p-3 mb-4" aria-label="Tìm kiếm và lọc khách hàng">
           <div id="customerSegmentChips" class="filter-chips mb-3" role="group" aria-label="Lọc nhanh phân khúc khách hàng">
-            <button type="button" class="filter-chip active" data-segment="all">Tất cả khách</button>
-            <button type="button" class="filter-chip" data-segment="intl">Khách quốc tế (Passport)</button>
-            <button type="button" class="filter-chip" data-segment="domestic">Khách Việt Nam</button>
-            <button type="button" class="filter-chip" data-segment="vip">Khách thân thiết (VIP)</button>
-            <button type="button" class="filter-chip" data-segment="noBooking">Chưa đặt phòng (Q10)</button>
+            <button type="button" class="filter-chip active" data-segment="all">Tất cả khách (<span id="chipCountAll">--</span>)</button>
+            <button type="button" class="filter-chip" data-segment="intl">Khách quốc tế (<span id="chipCountIntl">--</span>)</button>
+            <button type="button" class="filter-chip" data-segment="domestic">Khách Việt Nam (<span id="chipCountDomestic">--</span>)</button>
+            <button type="button" class="filter-chip" data-segment="vip">Khách thân thiết VIP (<span id="chipCountVip">--</span>)</button>
+            <button type="button" class="filter-chip" data-segment="noBooking">Chưa đặt phòng Q10 (<span id="chipCountNoBooking">--</span>)</button>
           </div>
           <form id="filterForm" class="row g-2 align-items-end">
             <div class="col-lg-4 col-md-6">
@@ -487,24 +487,41 @@
 
     function renderSummaryCards(summary) {
       if (!summary) return;
-      document.getElementById('statTotalCustomers').textContent = summary.totalCustomers ?? 0;
+      const totalCust = Number(summary.totalCustomers ?? 0);
+      const intlCust = Number(summary.intlCustomers ?? 0);
+      const domesticCust = Math.max(0, totalCust - intlCust);
+
+      document.getElementById('statTotalCustomers').textContent = totalCust;
+      document.getElementById('statTotalCustomersNote').textContent = `Gồm ${intlCust} khách quốc tế · ${domesticCust} nội địa`;
       document.getElementById('statNewCustomers').textContent = summary.newCustomers30d ?? 0;
+
+      document.getElementById('chipCountAll').textContent = totalCust;
+      document.getElementById('chipCountIntl').textContent = intlCust;
+      document.getElementById('chipCountDomestic').textContent = domesticCust;
 
       const withEl = document.getElementById('statWithBookings');
       const withoutEl = document.getElementById('statWithoutBookings');
       const withNote = document.getElementById('statWithBookingsNote');
       const withoutNote = document.getElementById('statWithoutBookingsNote');
+      const chipVipEl = document.getElementById('chipCountVip');
+      const chipNoBkEl = document.getElementById('chipCountNoBooking');
 
       if (summary.hasBookingsTable) {
+        const vipCount = Number(summary.vipCustomersCount ?? 0);
+        const noBkCount = Number(summary.withoutBookingsCount ?? 0);
         withEl.textContent = summary.withBookingsCount ?? 0;
-        withoutEl.textContent = summary.withoutBookingsCount ?? 0;
-        withNote.textContent = 'Không tính đơn đã hủy';
+        withoutEl.textContent = noBkCount;
+        withNote.textContent = `Gồm ${vipCount} khách thân thiết (VIP)`;
         withoutNote.textContent = 'Khách chưa từng đặt (Q10)';
+        chipVipEl.textContent = vipCount;
+        chipNoBkEl.textContent = noBkCount;
       } else {
         withEl.textContent = '—';
         withoutEl.textContent = '—';
         withNote.textContent = 'Chờ bảng Bookings (Phần 3)';
         withoutNote.textContent = 'Chờ bảng Bookings (Phần 3)';
+        chipVipEl.textContent = '0';
+        chipNoBkEl.textContent = '0';
       }
     }
 
