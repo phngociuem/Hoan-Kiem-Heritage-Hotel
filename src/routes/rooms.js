@@ -374,6 +374,54 @@ router.get('/rooms', requireLogin, async (req, res) => {
     listReq.input('Offset', sql.Int, offset);
     listReq.input('PageSize', sql.Int, pageSize);
 
+    const bookingFlagResult = await pool.request().query(`
+      SELECT CASE WHEN OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL
+                   AND OBJECT_ID(N'dbo.BookingRooms', N'U') IS NOT NULL
+                   AND OBJECT_ID(N'dbo.Customers', N'U') IS NOT NULL
+                  THEN 1 ELSE 0 END AS HasBookings
+    `);
+    const hasBookings = Boolean(bookingFlagResult.recordset[0] && bookingFlagResult.recordset[0].HasBookings === 1);
+
+    const activeBookingSelectSql = hasBookings
+      ? `,
+        ab.BookingID AS ActiveBookingID,
+        ab.BookingCode AS ActiveBookingCode,
+        ab.ActiveCustomerName,
+        ab.ActiveCustomerPhone,
+        ab.ActiveCheckInDate,
+        ab.ActiveCheckOutDate,
+        ab.ActiveGuestCount`
+      : `,
+        NULL AS ActiveBookingID,
+        NULL AS ActiveBookingCode,
+        NULL AS ActiveCustomerName,
+        NULL AS ActiveCustomerPhone,
+        NULL AS ActiveCheckInDate,
+        NULL AS ActiveCheckOutDate,
+        NULL AS ActiveGuestCount`;
+
+    const activeBookingApplySql = hasBookings
+      ? `
+      OUTER APPLY (
+        SELECT TOP (1)
+          b.BookingID,
+          b.BookingCode,
+          c.FullName AS ActiveCustomerName,
+          c.Phone AS ActiveCustomerPhone,
+          CONVERT(CHAR(10), b.CheckInDate, 23) AS ActiveCheckInDate,
+          CONVERT(CHAR(10), b.CheckOutDate, 23) AS ActiveCheckOutDate,
+          b.GuestCount AS ActiveGuestCount
+        FROM dbo.BookingRooms AS br
+        INNER JOIN dbo.Bookings AS b
+          ON br.BookingID = b.BookingID
+        INNER JOIN dbo.Customers AS c
+          ON b.CustomerID = c.CustomerID
+        WHERE br.RoomID = r.RoomID
+          AND b.Status = N'CheckedIn'
+        ORDER BY b.CheckInDate DESC, b.BookingID DESC
+      ) AS ab`
+      : '';
+
     const listResult = await listReq.query(`
       SELECT
         r.RoomID,
@@ -387,10 +435,10 @@ router.get('/rooms', requireLogin, async (req, res) => {
         rt.BedSummary,
         rt.Description,
         r.Status,
-        r.Note
+        r.Note${activeBookingSelectSql}
       FROM dbo.Rooms AS r
       INNER JOIN dbo.RoomTypes AS rt
-        ON r.RoomTypeID = rt.RoomTypeID
+        ON r.RoomTypeID = rt.RoomTypeID${activeBookingApplySql}
       WHERE ${whereClause}
       ORDER BY ${orderBySql}
       OFFSET @Offset ROWS

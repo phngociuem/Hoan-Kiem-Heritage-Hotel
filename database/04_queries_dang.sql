@@ -5,7 +5,8 @@
 --   1. database/01_part1_master_rooms.sql
 --   2. database/01_part2_customers_services.sql
 --   3. database/01_part3_bookings.sql (cua Nguyen Tien Anh)
---   4. database/04_queries_dang.sql
+--   4. database/02_views_reports.sql (chua View vw_CustomerServiceProfile)
+--   5. database/04_queries_dang.sql
 
 SET NOCOUNT ON;
 GO

@@ -137,22 +137,60 @@ router.get('/customers', requireLogin, async (req, res) => {
       ? ALLOWED_CUSTOMER_SORTS[sortKey]
       : ALLOWED_CUSTOMER_SORTS.createdAt_desc;
 
+    const segment = typeof req.query.segment === 'string' ? req.query.segment.trim() : 'all';
     const page = parsePositiveInt(req.query.page) || 1;
     const rawPageSize = parsePositiveInt(req.query.pageSize) || 10;
     const pageSize = Math.min(rawPageSize, 50);
 
     const pool = await getPool();
+
+    // Thong ke thuc te tu SQL Server truoc de biet bang Bookings da ton tai chua
+    const statsResult = await pool.request().query(`
+      SELECT
+        COUNT(*) AS TotalCustomers,
+        SUM(CASE WHEN CreatedAt >= DATEADD(DAY, -30, SYSDATETIME()) THEN 1 ELSE 0 END) AS NewCustomers30d,
+        SUM(CASE WHEN IdType = N'Passport' OR Nationality <> N'Việt Nam' THEN 1 ELSE 0 END) AS IntlCustomers,
+        CASE WHEN OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL THEN 1 ELSE 0 END AS HasBookingsTable
+      FROM dbo.Customers
+    `);
+
+    const baseStats = statsResult.recordset[0] || {
+      TotalCustomers: 0,
+      NewCustomers30d: 0,
+      IntlCustomers: 0,
+      HasBookingsTable: 0,
+    };
+    const hasBookingsTable = baseStats.HasBookingsTable === 1;
+
     const countReq = pool.request();
     const listReq = pool.request();
+    const conditions = ['1 = 1'];
 
-    let whereClause = '1 = 1';
     if (keyword) {
       const escapedKeyword = escapeLikePattern(keyword.slice(0, 100));
       const likeValue = `%${escapedKeyword}%`;
-      whereClause = searchSql;
+      conditions.push(searchSql);
       countReq.input('Keyword', sql.NVarChar(255), likeValue);
       listReq.input('Keyword', sql.NVarChar(255), likeValue);
     }
+
+    if (segment === 'intl') {
+      conditions.push("(c.IdType = N'Passport' OR c.Nationality <> N'Việt Nam')");
+    } else if (segment === 'domestic') {
+      conditions.push("(c.IdType <> N'Passport' AND c.Nationality = N'Việt Nam')");
+    } else if (segment === 'vip' && hasBookingsTable) {
+      conditions.push(`(
+        (SELECT COUNT(*) FROM dbo.Bookings AS bv WHERE bv.CustomerID = c.CustomerID AND bv.Status <> N'Cancelled') >= 3
+        OR (SELECT ISNULL(SUM(bv.TotalAmount), 0) FROM dbo.Bookings AS bv WHERE bv.CustomerID = c.CustomerID AND bv.Status <> N'Cancelled') >= 10000000
+      )`);
+    } else if (segment === 'noBooking' && hasBookingsTable) {
+      conditions.push(`NOT EXISTS (
+        SELECT 1 FROM dbo.Bookings AS bn
+        WHERE bn.CustomerID = c.CustomerID AND bn.Status <> N'Cancelled'
+      )`);
+    }
+
+    const whereClause = conditions.join(' AND ');
 
     const countResult = await countReq.query(`
       SELECT COUNT(*) AS Total
@@ -186,34 +224,21 @@ router.get('/customers', requireLogin, async (req, res) => {
       FETCH NEXT @PageSize ROWS ONLY
     `);
 
-    // Thong ke thuc te tu SQL Server cho cac the KPI
-    const statsResult = await pool.request().query(`
-      SELECT
-        COUNT(*) AS TotalCustomers,
-        SUM(CASE WHEN CreatedAt >= DATEADD(DAY, -30, SYSDATETIME()) THEN 1 ELSE 0 END) AS NewCustomers30d,
-        CASE WHEN OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL THEN 1 ELSE 0 END AS HasBookingsTable
-      FROM dbo.Customers
-    `);
-
-    const baseStats = statsResult.recordset[0] || {
-      TotalCustomers: 0,
-      NewCustomers30d: 0,
-      HasBookingsTable: 0,
-    };
-
-    const hasBookingsTable = baseStats.HasBookingsTable === 1;
     let withBookingsCount = null;
     let withoutBookingsCount = null;
+    let vipCustomersCount = null;
 
     if (hasBookingsTable) {
       const bookingStatsResult = await pool.request().query(`
         SELECT
           SUM(CASE WHEN bStats.ValidBookings > 0 THEN 1 ELSE 0 END) AS WithBookingsCount,
-          SUM(CASE WHEN bStats.ValidBookings = 0 THEN 1 ELSE 0 END) AS WithoutBookingsCount
+          SUM(CASE WHEN bStats.ValidBookings = 0 THEN 1 ELSE 0 END) AS WithoutBookingsCount,
+          SUM(CASE WHEN bStats.ValidBookings >= 3 OR bStats.ValidSpent >= 10000000 THEN 1 ELSE 0 END) AS VipCustomersCount
         FROM (
           SELECT
             c.CustomerID,
-            COUNT(b.BookingID) AS ValidBookings
+            COUNT(b.BookingID) AS ValidBookings,
+            ISNULL(SUM(b.TotalAmount), 0) AS ValidSpent
           FROM dbo.Customers AS c
           LEFT JOIN dbo.Bookings AS b
             ON c.CustomerID = b.CustomerID
@@ -224,6 +249,7 @@ router.get('/customers', requireLogin, async (req, res) => {
       const bs = bookingStatsResult.recordset[0];
       withBookingsCount = bs ? bs.WithBookingsCount || 0 : 0;
       withoutBookingsCount = bs ? bs.WithoutBookingsCount || 0 : 0;
+      vipCustomersCount = bs ? bs.VipCustomersCount || 0 : 0;
     }
 
     return res.json({
@@ -235,9 +261,11 @@ router.get('/customers', requireLogin, async (req, res) => {
       summary: {
         totalCustomers: baseStats.TotalCustomers || 0,
         newCustomers30d: baseStats.NewCustomers30d || 0,
+        intlCustomers: baseStats.IntlCustomers || 0,
         hasBookingsTable,
         withBookingsCount,
         withoutBookingsCount,
+        vipCustomersCount,
       },
     });
   } catch (err) {
@@ -297,17 +325,24 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
         .input('CustomerID', sql.Int, customerId)
         .query(`
           SELECT
-            BookingID,
-            BookingCode,
-            CONVERT(CHAR(10), CheckInDate, 23) AS CheckInDate,
-            CONVERT(CHAR(10), CheckOutDate, 23) AS CheckOutDate,
-            Status,
-            PaymentStatus,
-            TotalAmount,
-            Note
-          FROM dbo.Bookings
-          WHERE CustomerID = @CustomerID
-          ORDER BY CheckInDate DESC, BookingID DESC
+            b.BookingID,
+            b.BookingCode,
+            CONVERT(CHAR(10), b.CheckInDate, 23) AS CheckInDate,
+            CONVERT(CHAR(10), b.CheckOutDate, 23) AS CheckOutDate,
+            b.GuestCount,
+            b.BookingSource,
+            b.Status,
+            b.PaymentStatus,
+            b.PaymentMethod,
+            b.TotalAmount,
+            b.Note,
+            (SELECT STRING_AGG(r.RoomNumber, N', ') WITHIN GROUP (ORDER BY r.RoomNumber)
+             FROM dbo.BookingRooms AS br
+             INNER JOIN dbo.Rooms AS r ON br.RoomID = r.RoomID
+             WHERE br.BookingID = b.BookingID) AS RoomNumbers
+          FROM dbo.Bookings AS b
+          WHERE b.CustomerID = @CustomerID
+          ORDER BY b.CheckInDate DESC, b.BookingID DESC
         `);
       bookings = bookingResult.recordset;
 
@@ -315,19 +350,25 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
       const totalSpent = validBookings.reduce((sum, b) => sum + (Number(b.TotalAmount) || 0), 0);
 
       let totalServiceUsages = 0;
+      let totalServiceAmount = 0;
       if (hasBookingServicesTable) {
         const svcRes = await pool
           .request()
           .input('CustomerID', sql.Int, customerId)
           .query(`
-            SELECT COUNT(bs.BookingServiceID) AS TotalServiceUsages
+            SELECT
+              COUNT(bs.BookingServiceID) AS TotalServiceUsages,
+              CAST(ISNULL(SUM(CAST(bs.Quantity AS DECIMAL(14,2)) * bs.UnitPrice), 0) AS DECIMAL(14,2)) AS TotalServiceAmount
             FROM dbo.BookingServices AS bs
             INNER JOIN dbo.Bookings AS b
               ON bs.BookingID = b.BookingID
             WHERE b.CustomerID = @CustomerID
               AND b.Status <> N'Cancelled'
           `);
-        totalServiceUsages = svcRes.recordset[0] ? svcRes.recordset[0].TotalServiceUsages || 0 : 0;
+        if (svcRes.recordset[0]) {
+          totalServiceUsages = svcRes.recordset[0].TotalServiceUsages || 0;
+          totalServiceAmount = Number(svcRes.recordset[0].TotalServiceAmount) || 0;
+        }
       }
 
       spendingSummary = {
@@ -335,6 +376,7 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
         cancelledBookings: bookings.length - validBookings.length,
         totalSpent,
         totalServiceUsages,
+        totalServiceAmount,
       };
     }
 

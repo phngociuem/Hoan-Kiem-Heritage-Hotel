@@ -191,7 +191,19 @@
             </div>
             <div class="col-md-6">
               <label for="qcNationality" class="form-label small fw-semibold">Quốc tịch <span class="text-danger">*</span></label>
-              <input type="text" id="qcNationality" class="form-control form-control-sm" maxlength="60" value="Việt Nam" required>
+              <input type="text" id="qcNationality" class="form-control form-control-sm" list="qcNationalitySuggestions" maxlength="60" value="Việt Nam" required>
+              <datalist id="qcNationalitySuggestions">
+                <option value="Việt Nam"></option>
+                <option value="Hàn Quốc"></option>
+                <option value="Nhật Bản"></option>
+                <option value="Hoa Kỳ"></option>
+                <option value="Anh"></option>
+                <option value="Pháp"></option>
+                <option value="Úc"></option>
+                <option value="Singapore"></option>
+                <option value="Trung Quốc"></option>
+                <option value="Thái Lan"></option>
+              </datalist>
             </div>
             <div class="col-md-4">
               <label for="qcIdType" class="form-label small fw-semibold">Loại giấy tờ</label>

@@ -1,4 +1,4 @@
-﻿-- Phan 3 - Nguyen Tien Anh (24080377)
+-- Phan 3 - Nguyen Tien Anh (24080377)
 -- 3 bang giao dich (Bookings, BookingRooms, BookingServices), SP sp_RecalculateBookingTotal,
 -- 3 trigger (chan trung phong, tu cap nhat tong tien set-based, cap nhat ngay/trang thai Bookings)
 -- va du lieu mau 40 don dat phong.
@@ -134,7 +134,8 @@ BEGIN
 END;
 GO
 
--- 6. Trigger 1: chan dat trung phong trong khoang ngay giao nhau (chi tinh don Confirmed va CheckedIn).
+-- 6. Trigger 1: chan dat trung phong trong khoang ngay giao nhau (chi tinh don Confirmed va CheckedIn)
+-- va chan tong so khach vuot qua tong MaxGuests cua cac phong trong don (Set-Based).
 -- Hai khoang [A1, A2) va [B1, B2) giao nhau khi A1 < B2 AND A2 > B1,
 -- nen khach cu tra ngay 10/12 va khach moi nhan ngay 10/12 van hop le.
 CREATE TRIGGER dbo.trg_BookingRooms_CheckOverlap
@@ -144,9 +145,12 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @RoomNumber NVARCHAR(10);
-    DECLARE @OtherCode  NVARCHAR(20);
-    DECLARE @Message    NVARCHAR(300);
+    DECLARE @RoomNumber  NVARCHAR(10);
+    DECLARE @OtherCode   NVARCHAR(20);
+    DECLARE @Message     NVARCHAR(300);
+    DECLARE @OverCode    NVARCHAR(20);
+    DECLARE @Guests      INT;
+    DECLARE @MaxCapacity INT;
 
     SELECT TOP (1)
         @RoomNumber = r.RoomNumber,
@@ -169,6 +173,35 @@ BEGIN
     IF @RoomNumber IS NOT NULL
     BEGIN
         SET @Message = N'Phòng ' + @RoomNumber + N' đã có đơn ' + @OtherCode + N' trong khoảng ngày này.';
+        RAISERROR(@Message, 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END
+
+    ;WITH TouchedBookings AS (
+        SELECT DISTINCT BookingID FROM inserted
+    )
+    SELECT TOP (1)
+        @OverCode    = b.BookingCode,
+        @Guests      = b.GuestCount,
+        @MaxCapacity = ISNULL(SUM(rt.MaxGuests), 0)
+    FROM TouchedBookings AS tb
+    INNER JOIN dbo.Bookings AS b
+        ON b.BookingID = tb.BookingID
+    INNER JOIN dbo.BookingRooms AS br
+        ON br.BookingID = b.BookingID
+    INNER JOIN dbo.Rooms AS r
+        ON r.RoomID = br.RoomID
+    INNER JOIN dbo.RoomTypes AS rt
+        ON rt.RoomTypeID = r.RoomTypeID
+    WHERE b.Status IN (N'Confirmed', N'CheckedIn')
+    GROUP BY b.BookingID, b.BookingCode, b.GuestCount
+    HAVING b.GuestCount > ISNULL(SUM(rt.MaxGuests), 0);
+
+    IF @OverCode IS NOT NULL
+    BEGIN
+        SET @Message = N'Đơn ' + @OverCode + N' có ' + CAST(@Guests AS NVARCHAR(10))
+                     + N' khách, vượt quá sức chứa tối đa (' + CAST(@MaxCapacity AS NVARCHAR(10)) + N' khách) của các phòng đã chọn.';
         RAISERROR(@Message, 16, 1);
         ROLLBACK TRANSACTION;
         RETURN;

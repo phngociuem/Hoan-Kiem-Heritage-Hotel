@@ -128,6 +128,20 @@
               2. Top hạng phòng &amp; Khách hàng
             </button>
           </li>
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link"
+              id="tabInsightsBtn"
+              data-bs-toggle="tab"
+              data-bs-target="#paneInsights"
+              type="button"
+              role="tab"
+              aria-controls="paneInsights"
+              aria-selected="false"
+            >
+              3. Kênh đặt, Thanh toán &amp; Dịch vụ
+            </button>
+          </li>
         </ul>
 
         <div class="tab-content" id="reportTabContent">
@@ -397,6 +411,113 @@
               </div>
             </section>
           </div>
+
+          <!-- TAB 3: KENH DAT, THANH TOAN, QUOC TICH & TOP DICH VU -->
+          <div class="tab-pane fade" id="paneInsights" role="tabpanel" aria-labelledby="tabInsightsBtn" tabindex="0">
+            <section class="card-panel p-3 mb-4" aria-label="Bộ lọc phân tích kênh đặt và dịch vụ">
+              <form id="insightsFilterForm" class="row g-3 align-items-end">
+                <div class="col-6 col-md-3 col-xl-2">
+                  <label for="insightsLimit" class="form-label small fw-medium mb-1">Top dịch vụ</label>
+                  <select id="insightsLimit" class="form-select form-select-sm">
+                    <option value="5">Top 5</option>
+                    <option value="8" selected>Top 8</option>
+                    <option value="15">Top 15</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-3">
+                  <label for="insightsFromDate" class="form-label small fw-medium mb-1">Từ ngày nhận phòng (tùy chọn)</label>
+                  <input type="date" id="insightsFromDate" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-3 col-xl-3">
+                  <label for="insightsToDate" class="form-label small fw-medium mb-1">Đến ngày nhận phòng (tùy chọn)</label>
+                  <input type="date" id="insightsToDate" class="form-control form-control-sm">
+                </div>
+                <div class="col-12 col-xl-4 d-flex flex-wrap gap-2">
+                  <button type="submit" id="btnApplyInsights" class="btn btn-hk-primary btn-sm px-3 text-nowrap">
+                    Phân tích dữ liệu
+                  </button>
+                  <button type="button" id="btnResetInsights" class="btn btn-outline-secondary btn-sm text-nowrap">
+                    Đặt lại
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <div id="insightsErrorAlert" class="alert alert-danger d-none mb-4 small" role="alert"></div>
+
+            <section class="row g-4 mb-4" aria-label="Biểu đồ kênh đặt phòng và thanh toán">
+              <div class="col-lg-6">
+                <div class="card-panel p-3 h-100">
+                  <h2 class="h6 fw-bold mb-1">Doanh thu theo Kênh đặt phòng</h2>
+                  <div class="small text-muted mb-3">Phân tích nguồn WalkIn, Phone, Website &amp; OTA (theo CheckInDate, trừ Cancelled)</div>
+                  <div class="chart-box-sm">
+                    <canvas id="bookingSourceChart"></canvas>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="card-panel p-3 h-100">
+                  <h2 class="h6 fw-bold mb-1">Tỷ trọng Hình thức thanh toán</h2>
+                  <div class="small text-muted mb-3">Phân bổ Tiền mặt, Chuyển khoản VietQR, Thẻ POS &amp; Công nợ chưa thu</div>
+                  <div class="chart-box-sm">
+                    <canvas id="paymentMethodChart"></canvas>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="row g-4" aria-label="Bảng phân tích thị trường khách và top dịch vụ">
+              <div class="col-lg-5">
+                <div class="card-panel p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h6 fw-bold mb-0">Cơ cấu Khách hàng theo Quốc tịch</h3>
+                    <span class="small text-muted" id="nationalityMeta">--</span>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.85rem;">
+                      <thead>
+                        <tr>
+                          <th>Quốc tịch</th>
+                          <th>Phân khúc</th>
+                          <th class="text-center">Số đơn</th>
+                          <th class="text-end">Doanh thu (VNĐ)</th>
+                        </tr>
+                      </thead>
+                      <tbody id="nationalityTableBody">
+                        <tr><td colspan="4" class="text-center text-muted py-4">Đang tải...</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-7">
+                <div class="card-panel p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h6 fw-bold mb-0">Top Dịch vụ phát sinh doanh thu cao nhất</h3>
+                    <span class="small text-muted" id="topServicesMeta">--</span>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover table-luxury align-middle mb-0" style="font-size: 0.85rem;">
+                      <thead>
+                        <tr>
+                          <th style="width: 44px;">#</th>
+                          <th>Dịch vụ</th>
+                          <th>Nhóm</th>
+                          <th class="text-center">Lượt dùng</th>
+                          <th class="text-center">Số lượng</th>
+                          <th class="text-end">Doanh thu (VNĐ)</th>
+                        </tr>
+                      </thead>
+                      <tbody id="topServicesBody">
+                        <tr><td colspan="6" class="text-center text-muted py-4">Đang tải...</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
         </div>
       </div>
@@ -411,6 +532,8 @@
     let mixChartInstance = null;
     let topRoomTypesChartInstance = null;
     let topCustomersChartInstance = null;
+    let bookingSourceChartInstance = null;
+    let paymentMethodChartInstance = null;
 
     const PERIOD_LABELS = {
       day: 'Nhóm theo ngày',
@@ -835,6 +958,153 @@
       }
     }
 
+    function renderInsightsChartsAndTables(data) {
+      const bySource = data.byBookingSource || [];
+      const byPay = data.byPaymentMethod || [];
+      const byNat = data.byNationality || [];
+      const topServices = data.topServices || [];
+
+      document.getElementById('nationalityMeta').textContent = `${byNat.length} quốc gia/thị trường`;
+      document.getElementById('topServicesMeta').textContent = `Top ${topServices.length} dịch vụ`;
+
+      const natBody = document.getElementById('nationalityTableBody');
+      if (!byNat.length) {
+        natBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Chưa có dữ liệu khách lưu trú.</td></tr>';
+      } else {
+        natBody.innerHTML = byNat
+          .map((row) => {
+            const segBadge = row.Segment === 'Quốc tế'
+              ? '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Quốc tế</span>'
+              : '<span class="badge bg-light text-secondary border">Nội địa</span>';
+            return `
+              <tr>
+                <td class="fw-semibold text-dark">${escapeHtml(row.Nationality)}</td>
+                <td>${segBadge}</td>
+                <td class="text-center fw-semibold">${escapeHtml(row.BookingCount)}</td>
+                <td class="text-end fw-semibold text-primary tabular-nums text-nowrap">${formatVND(row.TotalRevenue)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      const svcBody = document.getElementById('topServicesBody');
+      if (!topServices.length) {
+        svcBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Chưa có dữ liệu dịch vụ.</td></tr>';
+      } else {
+        svcBody.innerHTML = topServices
+          .map((s, idx) => `
+            <tr>
+              <td><span class="${getRankClass(idx)}">${idx + 1}</span></td>
+              <td>
+                <div class="fw-semibold text-dark">${escapeHtml(s.ServiceName)}</div>
+                <div class="small text-muted">${formatVND(s.UnitPrice)} / ${escapeHtml(s.Unit)}</div>
+              </td>
+              <td class="small text-nowrap">${escapeHtml(s.Category)}</td>
+              <td class="text-center">${escapeHtml(s.UsageCount)}</td>
+              <td class="text-center fw-semibold">${escapeHtml(s.TotalQuantity)}</td>
+              <td class="text-end fw-semibold text-primary tabular-nums text-nowrap">${formatVND(s.ServiceRevenue)}</td>
+            </tr>
+          `)
+          .join('');
+      }
+
+      if (typeof window.Chart !== 'function') return;
+
+      bookingSourceChartInstance = destroyChart(bookingSourceChartInstance);
+      paymentMethodChartInstance = destroyChart(paymentMethodChartInstance);
+
+      const srcCtx = document.getElementById('bookingSourceChart').getContext('2d');
+      bookingSourceChartInstance = new window.Chart(srcCtx, {
+        type: 'bar',
+        data: {
+          labels: bySource.map((item) => getBookingSourceMeta(item.BookingSource).label),
+          datasets: [
+            {
+              label: 'Tổng doanh thu (VNĐ)',
+              data: bySource.map((item) => Number(item.TotalRevenue) || 0),
+              backgroundColor: ['#162a45', '#c6973f', '#2563eb', '#0d9488'],
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${formatVND(ctx.parsed.x)} (${bySource[ctx.dataIndex]?.BookingCount || 0} đơn)`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: { callback: (val) => formatShortMoney(val) },
+            },
+          },
+        },
+      });
+
+      const payLabel = (key) => (key === 'Unpaid' ? 'Chưa thanh toán' : getPaymentMethodLabel(key));
+      const payColors = { Cash: '#157347', Transfer: '#162a45', Card: '#c6973f', Unpaid: '#94a3b8' };
+      const payCtx = document.getElementById('paymentMethodChart').getContext('2d');
+      paymentMethodChartInstance = new window.Chart(payCtx, {
+        type: 'doughnut',
+        data: {
+          labels: byPay.map((p) => payLabel(p.PaymentKey)),
+          datasets: [
+            {
+              data: byPay.map((p) => Number(p.TotalAmount) || 0),
+              backgroundColor: byPay.map((p) => payColors[p.PaymentKey] || '#64748b'),
+              borderColor: '#ffffff',
+              borderWidth: 2,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '58%',
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const row = byPay[ctx.dataIndex] || {};
+                  return `${ctx.label}: ${formatVND(ctx.parsed)} (${row.BookingCount || 0} đơn)`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    async function loadInsightsReport() {
+      showAlert('insightsErrorAlert', '');
+      const params = new URLSearchParams();
+      params.set('limit', document.getElementById('insightsLimit').value || '8');
+      const fromDate = document.getElementById('insightsFromDate').value.trim();
+      const toDate = document.getElementById('insightsToDate').value.trim();
+      if (fromDate && toDate && fromDate > toDate) {
+        showAlert('insightsErrorAlert', 'Từ ngày phải nhỏ hơn hoặc bằng Đến ngày.');
+        return;
+      }
+      if (fromDate) params.set('fromDate', fromDate);
+      if (toDate) params.set('toDate', toDate);
+
+      try {
+        const data = await apiFetch(`/api/reports/insights?${params.toString()}`);
+        renderInsightsChartsAndTables(data);
+      } catch (err) {
+        showAlert('insightsErrorAlert', err.message || 'Không thể tải dữ liệu phân tích.');
+      }
+    }
+
     async function exportRevenueCsv() {
       const params = getRevenueFilterParams();
       const fromVal = params.get('fromDate');
@@ -912,6 +1182,18 @@
           loadTopReport();
         });
 
+        document.getElementById('insightsFilterForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          loadInsightsReport();
+        });
+
+        document.getElementById('btnResetInsights').addEventListener('click', () => {
+          document.getElementById('insightsLimit').value = '8';
+          document.getElementById('insightsFromDate').value = '';
+          document.getElementById('insightsToDate').value = '';
+          loadInsightsReport();
+        });
+
         // Cap nhat kich thuoc bieu do khi chuyen tab
         document.getElementById('tabTopBtn').addEventListener('shown.bs.tab', () => {
           if (topRoomTypesChartInstance) topRoomTypesChartInstance.resize();
@@ -921,9 +1203,13 @@
           if (revenueChartInstance) revenueChartInstance.resize();
           if (mixChartInstance) mixChartInstance.resize();
         });
+        document.getElementById('tabInsightsBtn').addEventListener('shown.bs.tab', () => {
+          if (bookingSourceChartInstance) bookingSourceChartInstance.resize();
+          if (paymentMethodChartInstance) paymentMethodChartInstance.resize();
+        });
 
         await loadRoomTypesDropdown();
-        await Promise.all([loadRevenueReport(), loadTopReport()]);
+        await Promise.all([loadRevenueReport(), loadTopReport(), loadInsightsReport()]);
       } catch (err) {
         showAlert('revenueErrorAlert', err.message || 'Không thể khởi tạo trang báo cáo.');
       }
