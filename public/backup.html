@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sao lưu &amp; Khôi phục dữ liệu - Hoàn Kiếm Heritage</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+
+    <main class="main-area">
+      <!-- HEADER -->
+      <header class="topbar d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <nav aria-label="breadcrumb" class="hk-breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/dashboard.html">Tổng quan</a></li>
+              <li class="breadcrumb-item"><a href="/reports.html">Báo cáo</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Sao lưu &amp; Khôi phục</li>
+            </ol>
+          </nav>
+          <h1 class="h5 fw-bold mb-0 text-dark">Sao lưu và Khôi phục dữ liệu</h1>
+          <div class="small text-muted">
+            Quản lý các bản sao lưu <code>.bak</code> của cơ sở dữ liệu <code>HoanKiemHeritageHotel</code> (chỉ dành cho Admin)
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <a href="/reports.html" class="btn btn-outline-secondary btn-sm">Xem Báo cáo</a>
+          <button type="button" id="btnCreateBackup" class="btn btn-hk-gold btn-sm px-3 admin-only">
+            + Tạo bản sao lưu
+          </button>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <!-- Canh bao neu tai khoan khong phai Admin -->
+        <div id="staffDeniedBox" class="card-panel p-5 text-center d-none">
+          <h2 class="h5 fw-bold text-danger mb-2">Không có quyền truy cập</h2>
+          <p class="text-muted mb-3">
+            Chức năng Sao lưu và Khôi phục cơ sở dữ liệu chỉ dành cho tài khoản <strong>Admin</strong>.
+            Tài khoản lễ tân (<code>Staff</code>) không được phép sử dụng tính năng này.
+          </p>
+          <a href="/dashboard.html" class="btn btn-hk-primary btn-sm px-4">Quay về Tổng quan</a>
+        </div>
+
+        <!-- Noi dung danh rieng cho Admin -->
+        <div id="adminBackupArea" class="d-none">
+          <!-- Canh bao an toan du lieu -->
+          <div class="alert alert-warning border-warning-subtle d-flex align-items-start gap-2 mb-4 small" role="alert">
+            <span class="fw-bold text-warning-emphasis">Lưu ý quan trọng:</span>
+            <span>
+              Thao tác <strong>Khôi phục (Restore)</strong> sẽ ngắt toàn bộ kết nối tạm thời tới CSDL và
+              <strong>thay thế toàn bộ dữ liệu hiện tại</strong> bằng trạng thái tại thời điểm bản sao lưu được tạo.
+              Hãy tạo bản sao lưu mới trước khi khôi phục nếu cần giữ dữ liệu vừa nhập.
+            </span>
+          </div>
+
+          <div id="backupStatusAlert" class="alert d-none mb-4 small" role="alert"></div>
+
+          <!-- 3 the thong ke -->
+          <section class="row g-3 mb-4" aria-label="Thống kê sao lưu">
+            <div class="col-md-4">
+              <div class="kpi-card">
+                <div class="kpi-title">Tổng số bản sao lưu</div>
+                <div class="kpi-number mt-1" id="statBackupCount">--</div>
+                <div class="kpi-note">File <code>.bak</code> hợp lệ</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="kpi-card">
+                <div class="kpi-title">Bản sao lưu gần nhất</div>
+                <div class="kpi-number mt-1 fs-5" id="statLatestBackup">--</div>
+                <div class="kpi-note" id="statLatestTime">Chưa có dữ liệu</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="kpi-card">
+                <div class="kpi-title">Tổng dung lượng lưu trữ</div>
+                <div class="kpi-number mt-1" id="statTotalSize">--</div>
+                <div class="kpi-note">Trên máy chủ SQL Server</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Bang danh sach ban sao luu -->
+          <section class="card-panel p-3" aria-label="Danh sách bản sao lưu">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h2 class="h6 fw-bold mb-0">Danh sách các bản sao lưu (.bak)</h2>
+                <div class="small text-muted" id="backupCountMeta">Đang tải danh sách...</div>
+              </div>
+              <button type="button" id="btnRefreshBackups" class="btn btn-outline-secondary btn-sm">
+                Làm mới danh sách
+              </button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover table-luxury mb-0">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 60px;">STT</th>
+                    <th>Tên file sao lưu</th>
+                    <th class="text-end">Dung lượng</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-end">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="backupTableBody">
+                  <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                      <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+                      Đang tải danh sách file sao lưu...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL XAC NHAN KHOI PHUC -->
+  <div class="modal fade" id="restoreConfirmModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-bottom bg-danger-subtle">
+          <h5 class="modal-title h6 fw-bold text-danger">Xác nhận khôi phục cơ sở dữ liệu</h5>
+          <button type="button" class="btn-close" id="btnCloseRestoreModal" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">
+            Bạn chuẩn bị khôi phục cơ sở dữ liệu <code>HoanKiemHeritageHotel</code> từ file:
+          </p>
+          <div class="p-2 bg-light border rounded fw-bold text-dark mb-3" id="restoreFileLabel"></div>
+
+          <div class="alert alert-danger py-2 mb-3">
+            <strong>Cảnh báo mất dữ liệu:</strong> Mọi đơn đặt phòng, khách hàng hoặc hóa đơn được tạo
+            <em>sau thời điểm bản sao lưu này</em> sẽ bị thay thế hoàn toàn.
+          </div>
+
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="chkConfirmRestore">
+            <label class="form-check-label fw-medium" for="chkConfirmRestore">
+              Tôi hiểu rõ rủi ro và xác nhận muốn khôi phục dữ liệu.
+            </label>
+          </div>
+
+          <div id="restoringProgress" class="d-none align-items-center gap-2 mt-3 text-primary fw-medium">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            <span>Đang khôi phục cơ sở dữ liệu, vui lòng chờ...</span>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" id="btnCancelRestore" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="button" id="btnConfirmRestore" class="btn btn-danger btn-sm" disabled>
+            Xác nhận khôi phục
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const state = {
+      user: null,
+      backups: [],
+      selectedFileName: null,
+    };
+
+    let restoreModal;
+
+    function formatBytes(bytes) {
+      const num = Number(bytes);
+      if (!Number.isFinite(num) || num <= 0) return '0 KB';
+      if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+      return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function formatDateTimeVN(value) {
+      if (!value) return '-';
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return String(value);
+      return d.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+    }
+
+    function showStatusBanner(message, type = 'success') {
+      const el = document.getElementById('backupStatusAlert');
+      el.className = `alert alert-${type} mb-4 small`;
+      el.textContent = message;
+      el.classList.remove('d-none');
+    }
+
+    function renderSummary() {
+      const count = state.backups.length;
+      document.getElementById('statBackupCount').textContent = count;
+
+      if (count === 0) {
+        document.getElementById('statLatestBackup').textContent = 'Chưa có';
+        document.getElementById('statLatestTime').textContent = 'Nhấn "+ Tạo bản sao lưu" để tạo mới';
+        document.getElementById('statTotalSize').textContent = '0 KB';
+        return;
+      }
+
+      const latest = state.backups[0];
+      const totalBytes = state.backups.reduce((sum, item) => sum + (Number(item.sizeBytes) || 0), 0);
+      document.getElementById('statLatestBackup').textContent = latest.fileName;
+      document.getElementById('statLatestTime').textContent = formatDateTimeVN(latest.createdAt);
+      document.getElementById('statTotalSize').textContent = formatBytes(totalBytes);
+    }
+
+    function renderBackupTable() {
+      const tbody = document.getElementById('backupTableBody');
+      document.getElementById('backupCountMeta').textContent =
+        `Hiện có ${state.backups.length} bản sao lưu sẵn sàng khôi phục`;
+
+      if (state.backups.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="text-center text-muted py-5">
+              Chưa có file sao lưu nào trong thư mục <code>backup/</code>. Hãy bấm <strong>+ Tạo bản sao lưu</strong>.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.backups
+        .map(
+          (b, idx) => `
+          <tr>
+            <td class="text-center text-muted small">${idx + 1}</td>
+            <td class="fw-semibold"><code>${escapeHtml(b.fileName)}</code></td>
+            <td class="text-end text-nowrap">${escapeHtml(formatBytes(b.sizeBytes))}</td>
+            <td class="small text-muted text-nowrap">${escapeHtml(formatDateTimeVN(b.createdAt))}</td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-outline-danger btn-sm btn-restore-bak" data-file="${escapeHtml(b.fileName)}">
+                Khôi phục
+              </button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    async function loadBackups() {
+      const tbody = document.getElementById('backupTableBody');
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="5" class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+            Đang tải danh sách bản sao lưu...
+          </td>
+        </tr>
+      `;
+
+      try {
+        const data = await apiFetch('/api/backup/list');
+        state.backups = data.items || [];
+        renderSummary();
+        renderBackupTable();
+      } catch (err) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="text-center text-danger py-4">${escapeHtml(err.message)}</td>
+          </tr>
+        `;
+        showToast(err.message || 'Không thể tải danh sách bản sao lưu.', 'danger');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      restoreModal = new bootstrap.Modal(document.getElementById('restoreConfirmModal'));
+
+      try {
+        state.user = await initLayout('backup');
+      } catch (err) {
+        showToast(err.message || 'Vui lòng đăng nhập lại.', 'danger');
+        return;
+      }
+
+      if (!state.user || state.user.role !== 'Admin') {
+        document.getElementById('staffDeniedBox').classList.remove('d-none');
+        return;
+      }
+
+      document.getElementById('adminBackupArea').classList.remove('d-none');
+      await loadBackups();
+
+      document.getElementById('btnRefreshBackups').addEventListener('click', loadBackups);
+
+      document.getElementById('btnCreateBackup').addEventListener('click', async () => {
+        const btn = document.getElementById('btnCreateBackup');
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Đang sao lưu...';
+
+        try {
+          const data = await apiFetch('/api/backup/create', { method: 'POST' });
+          const fileName = data.backup ? data.backup.fileName : '';
+          showToast(`Đã tạo bản sao lưu ${fileName} thành công.`);
+          showStatusBanner(`Đã tạo bản sao lưu mới: ${fileName}`, 'success');
+          await loadBackups();
+        } catch (err) {
+          showToast(err.message || 'Sao lưu thất bại.', 'danger');
+          showStatusBanner(err.message || 'Sao lưu thất bại.', 'danger');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+
+      document.getElementById('backupTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-restore-bak');
+        if (!btn) return;
+        const fileName = btn.dataset.file;
+        state.selectedFileName = fileName;
+
+        document.getElementById('restoreFileLabel').textContent = fileName;
+        document.getElementById('chkConfirmRestore').checked = false;
+        document.getElementById('btnConfirmRestore').disabled = true;
+        document.getElementById('restoringProgress').classList.add('d-none');
+        document.getElementById('restoringProgress').classList.remove('d-flex');
+        document.getElementById('btnCancelRestore').disabled = false;
+        document.getElementById('btnCloseRestoreModal').disabled = false;
+        restoreModal.show();
+      });
+
+      document.getElementById('chkConfirmRestore').addEventListener('change', (e) => {
+        document.getElementById('btnConfirmRestore').disabled = !e.target.checked;
+      });
+
+      document.getElementById('btnConfirmRestore').addEventListener('click', async () => {
+        if (!state.selectedFileName) return;
+
+        const btnConfirm = document.getElementById('btnConfirmRestore');
+        const btnCancel = document.getElementById('btnCancelRestore');
+        const btnClose = document.getElementById('btnCloseRestoreModal');
+        const progress = document.getElementById('restoringProgress');
+
+        btnConfirm.disabled = true;
+        btnCancel.disabled = true;
+        btnClose.disabled = true;
+        document.getElementById('chkConfirmRestore').disabled = true;
+        progress.classList.remove('d-none');
+        progress.classList.add('d-flex');
+
+        try {
+          const data = await apiFetch('/api/backup/restore', {
+            method: 'POST',
+            body: JSON.stringify({ fileName: state.selectedFileName }),
+          });
+          restoreModal.hide();
+          showToast(data.message || 'Khôi phục dữ liệu thành công.');
+          showStatusBanner(data.message || 'Đã khôi phục cơ sở dữ liệu thành công.', 'success');
+          await loadBackups();
+        } catch (err) {
+          restoreModal.hide();
+          showToast(err.message || 'Khôi phục CSDL thất bại.', 'danger');
+          showStatusBanner(err.message || 'Khôi phục CSDL thất bại.', 'danger');
+        } finally {
+          document.getElementById('chkConfirmRestore').disabled = false;
+          btnCancel.disabled = false;
+          btnClose.disabled = false;
+          progress.classList.add('d-none');
+          progress.classList.remove('d-flex');
+          state.selectedFileName = null;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
