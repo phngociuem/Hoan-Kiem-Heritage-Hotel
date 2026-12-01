@@ -59,7 +59,7 @@
             </div>
             <div class="col-6 col-md-3 col-xl-2">
               <label for="filterFloor" class="form-label small fw-medium mb-1">Tầng</label>
-              <input type="number" id="filterFloor" class="form-control form-control-sm" min="1" max="50" placeholder="VD: 1–4">
+              <input type="number" id="filterFloor" class="form-control form-control-sm" min="1" max="50" placeholder="VD: 1-4">
             </div>
             <div class="col-6 col-md-5 col-xl-4">
               <label for="filterSort" class="form-label small fw-medium mb-1">Sắp xếp</label>
@@ -89,12 +89,14 @@
                 <button type="button" id="btnViewGrid" class="btn btn-primary active">Sơ đồ tầng</button>
                 <button type="button" id="btnViewTable" class="btn btn-outline-secondary">Dạng bảng</button>
               </div>
-              <label for="pageSizeSelect" class="small text-muted mb-0">Hiển thị:</label>
-              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;">
-                <option value="5">5 / trang</option>
-                <option value="10" selected>10 / trang</option>
-                <option value="20">20 / trang</option>
-              </select>
+              <div id="roomsPageSizeWrap" class="d-none align-items-center gap-2">
+                <label for="pageSizeSelect" class="small text-muted mb-0">Hiển thị:</label>
+                <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;">
+                  <option value="5">5 / trang</option>
+                  <option value="10" selected>10 / trang</option>
+                  <option value="20">20 / trang</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -137,7 +139,7 @@
       <form id="roomForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h5 class="modal-title" id="roomModalTitle">Thêm phòng mới</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
         </div>
         <div class="modal-body">
           <input type="hidden" id="roomIdInput">
@@ -185,7 +187,7 @@
       <form id="statusForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h5 class="modal-title">Trạng thái phòng <span id="statusRoomLabel"></span></h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
         </div>
         <div class="modal-body">
           <input type="hidden" id="statusRoomIdInput">
@@ -241,10 +243,10 @@
                 <input type="number" id="rtAreaInput" class="form-control form-control-sm" min="10" max="500" required value="26">
               </div>
               <div class="col-md-5">
-                <input type="text" id="rtBedInput" class="form-control form-control-sm" maxlength="60" required placeholder="Cấu hình giường (VD: 1 giường Queen)">
+                <input type="text" id="rtBedInput" class="form-control form-control-sm" maxlength="60" required placeholder="Cấu hình giường (VD: 1 giường Queen)" aria-label="Cấu hình giường">
               </div>
               <div class="col-md-4">
-                <input type="text" id="rtDescInput" class="form-control form-control-sm" maxlength="255" placeholder="Mô tả ngắn gọn về hạng phòng (tùy chọn)">
+                <input type="text" id="rtDescInput" class="form-control form-control-sm" maxlength="255" placeholder="Mô tả ngắn gọn về hạng phòng (tùy chọn)" aria-label="Mô tả hạng phòng">
               </div>
               <div class="col-md-3 d-flex align-items-end gap-1">
                 <button type="submit" id="btnSaveRoomType" class="btn btn-primary btn-sm flex-grow-1">Thêm hạng</button>
@@ -341,10 +343,10 @@
               <div class="small text-muted">${escapeHtml(rt.AreaSqm || 22)} m² · ${escapeHtml(rt.BedSummary || '')}</div>
               <div class="small text-muted">${escapeHtml(rt.Description || '')}</div>
             </td>
-            <td class="text-end">${escapeHtml(formatVND(rt.BasePrice))}</td>
+            <td class="text-end tabular-nums text-nowrap">${escapeHtml(formatVND(rt.BasePrice))}</td>
             <td class="text-center">${escapeHtml(rt.MaxGuests)}</td>
             <td class="text-center">${escapeHtml(rt.RoomCount)}</td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               <button type="button" class="btn btn-outline-primary btn-sm btn-edit-rt" data-id="${escapeHtml(rt.RoomTypeID)}">Sửa</button>
               <button type="button" class="btn btn-outline-danger btn-sm btn-del-rt" data-id="${escapeHtml(rt.RoomTypeID)}">Xóa</button>
             </td>
@@ -550,6 +552,9 @@
       const isGrid = mode === 'grid';
       document.getElementById('roomsFloorRackView').classList.toggle('d-none', !isGrid);
       document.getElementById('roomsTableView').classList.toggle('d-none', isGrid);
+      const pageSizeWrap = document.getElementById('roomsPageSizeWrap');
+      pageSizeWrap.classList.toggle('d-none', isGrid);
+      pageSizeWrap.classList.toggle('d-flex', !isGrid);
       document.getElementById('btnViewGrid').className = isGrid ? 'btn btn-primary active' : 'btn btn-outline-secondary';
       document.getElementById('btnViewTable').className = !isGrid ? 'btn btn-primary active' : 'btn btn-outline-secondary';
     }

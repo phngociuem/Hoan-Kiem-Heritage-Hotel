@@ -457,6 +457,7 @@ body {
 }
 
 .modal-content {
+  background-color: #ffffff;
   border: 1px solid var(--hk-border);
   border-radius: 1rem;
   overflow: hidden;
@@ -476,6 +477,22 @@ body {
 .modal-footer {
   background-color: var(--hk-surface-warm) !important;
   border-top: 1px solid var(--hk-border);
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.main-area .btn-outline-warning {
+  color: #8a5a00;
+  border-color: #c88a12;
+}
+
+.main-area .btn-outline-warning:hover,
+.main-area .btn-outline-warning:focus {
+  color: #ffffff;
+  background-color: #b47808;
+  border-color: #b47808;
 }
 
 /* =========================================================
@@ -630,7 +647,7 @@ body {
 }
 
 /* =========================================================
-   ROOM MATRIX — BOUTIQUE HOTEL KEYCARD TILES
+   ROOM MATRIX - BOUTIQUE HOTEL KEYCARD TILES
    ========================================================= */
 .floor-row {
   border: 1px solid var(--hk-border);
@@ -665,7 +682,7 @@ body {
   gap: 0.7rem;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   #dashboardFloorRack .room-rack-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -859,7 +876,7 @@ body {
   }
 }
 
-form.was-interacted :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback),
+:is(input, select, textarea).user-invalid-fallback,
 :is(input, select, textarea):user-invalid {
   border-color: #dc3545;
 }
@@ -876,6 +893,8 @@ form.was-interacted :is(input, select, textarea):is(:user-invalid, .user-invalid
   .concierge-banner,
   .mobile-nav-btn,
   .sidebar-backdrop,
+  .toast-container,
+  #toastContainer,
   .no-print {
     display: none !important;
   }

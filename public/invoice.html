@@ -105,6 +105,8 @@
       }
       .sidebar,
       .topbar,
+      .toast-container,
+      #toastContainer,
       .no-print {
         display: none !important;
       }
@@ -125,6 +127,24 @@
         box-shadow: none !important;
         padding: 0 !important;
         margin: 0 !important;
+      }
+      .invoice-header-row {
+        flex-wrap: nowrap !important;
+      }
+      .invoice-header-right {
+        text-align: right !important;
+      }
+      .invoice-two-col {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+      }
+      .invoice-two-col > .col-md-6 {
+        flex: 0 0 50% !important;
+        width: 50% !important;
+        max-width: 50% !important;
+      }
+      .table-responsive {
+        overflow: visible !important;
       }
       .invoice-summary-box,
       .invoice-signatures {
@@ -185,7 +205,7 @@
         <!-- TO HOA DON A4 -->
         <article id="invoiceSheet" class="invoice-sheet d-none" aria-label="Hóa đơn thanh toán khách sạn">
           <!-- Phan dau hoa don -->
-          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3 invoice-header-row">
             <div class="d-flex align-items-start gap-3">
               <div class="invoice-brand-badge" aria-hidden="true">HKH</div>
               <div>
@@ -195,13 +215,13 @@
                 <div class="small text-muted">Điện thoại: (024) 3828 8888 · MST: 0108889999</div>
               </div>
             </div>
-            <div class="text-md-end">
+            <div class="text-md-end invoice-header-right">
               <div class="invoice-title">HÓA ĐƠN THANH TOÁN</div>
               <div class="small mt-1">
                 Mã hóa đơn: <strong id="invBookingCode" class="fs-6">--</strong>
               </div>
               <div class="small text-muted">
-                Ngày lập: <span id="invCreatedDate">--</span>
+                Ngày in: <span id="invCreatedDate">--</span>
               </div>
               <div class="mt-1" id="invStatusBadges"></div>
             </div>
@@ -210,7 +230,7 @@
           <hr class="invoice-divider my-3">
 
           <!-- Thong tin khach hang & luu tru -->
-          <div class="row g-3 mb-4">
+          <div class="row g-3 mb-4 invoice-two-col">
             <div class="col-md-6">
               <div class="invoice-info-box">
                 <div class="invoice-info-title">Thông tin khách hàng</div>
@@ -271,7 +291,7 @@
           </div>
 
           <!-- Phan tong ket, VietQR & ghi chu -->
-          <div class="row g-3 align-items-start mb-4">
+          <div class="row g-3 align-items-start mb-4 invoice-two-col">
             <div class="col-md-6">
               <div class="small text-muted mb-3">
                 <strong>Ghi chú đơn đặt:</strong>
@@ -280,11 +300,10 @@
               <div id="invQrBox" class="border rounded p-2 bg-light d-flex align-items-center gap-3">
                 <img
                   id="invVietQrImg"
-                  src=""
                   alt="Mã QR chuyển khoản VietQR"
                   width="96"
                   height="96"
-                  class="rounded border bg-white"
+                  class="rounded border bg-white d-none"
                   style="object-fit: contain;"
                 >
                 <div id="invVietQrFallback" class="d-none border rounded bg-white text-center p-2 small fw-semibold text-muted align-items-center justify-content-center" style="width: 96px; height: 96px;">
@@ -339,7 +358,7 @@
           </div>
 
           <div class="text-center small text-muted border-top mt-4 pt-3">
-            Cảm ơn Quý khách đã lựa chọn Khách sạn Hoàn Kiếm Heritage – Hà Nội!
+            Cảm ơn Quý khách đã lựa chọn Khách sạn Hoàn Kiếm Heritage - Hà Nội!
           </div>
         </article>
       </div>
@@ -351,9 +370,13 @@
   <script>
     function formatDateVN(value) {
       if (!value) return '-';
+      if (typeof value === 'string') {
+        const m = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+      }
       const d = value instanceof Date ? value : new Date(String(value).replace(' ', 'T'));
       if (Number.isNaN(d.getTime())) return String(value);
-      return d.toLocaleDateString('vi-VN');
+      return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
     }
 
     function formatDateTimeVN(value) {
@@ -371,6 +394,9 @@
 
     function getStatusBadgesHtml(booking) {
       const st = getBookingStatusMeta(booking.Status);
+      if (booking.Status === 'Cancelled') {
+        return `<span class="badge ${st.badgeClass}">${escapeHtml(st.label)}</span>`;
+      }
       const payMap = {
         Paid: { text: 'Đã thanh toán', cls: 'bg-success-subtle text-success border border-success-subtle' },
         Unpaid: { text: 'Chưa thanh toán', cls: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' },
@@ -414,7 +440,9 @@
       document.getElementById('invNights').textContent = `${b.Nights || 1} đêm`;
       document.getElementById('invGuestCount').textContent = `${b.GuestCount || 1} khách`;
       document.getElementById('invBookingSource').textContent = getBookingSourceMeta(b.BookingSource || 'WalkIn').label;
-      document.getElementById('invPaymentMethod').textContent = b.PaymentMethod ? getPaymentMethodLabel(b.PaymentMethod) : 'Chưa chốt';
+      document.getElementById('invPaymentMethod').textContent = b.Status === 'Cancelled'
+        ? 'Không áp dụng (Đơn đã hủy)'
+        : b.PaymentMethod ? getPaymentMethodLabel(b.PaymentMethod) : 'Chưa chốt';
       document.getElementById('invCreatedBy').textContent = b.CreatedByName || b.CreatedByUsername || '-';
 
       document.getElementById('invNote').textContent = b.Note || 'Không có ghi chú.';
@@ -441,9 +469,9 @@
                   <div>${escapeHtml(r.TypeName)}</div>
                   ${roomSpec ? `<div class="small text-muted">${escapeHtml(roomSpec)}</div>` : ''}
                 </td>
-                <td class="text-end tabular-nums">${escapeHtml(formatVND(r.PricePerNight))}</td>
+                <td class="text-end tabular-nums text-nowrap">${escapeHtml(formatVND(r.PricePerNight))}</td>
                 <td class="text-center">${escapeHtml(nights)}</td>
-                <td class="text-end fw-semibold tabular-nums">${escapeHtml(formatVND(lineTotal))}</td>
+                <td class="text-end fw-semibold tabular-nums text-nowrap">${escapeHtml(formatVND(lineTotal))}</td>
               </tr>
             `;
           })
@@ -468,8 +496,8 @@
                   <div class="small text-muted">${escapeHtml(s.Category)} · Dùng lúc: ${escapeHtml(formatDateTimeVN(s.UsedAt))}</div>
                 </td>
                 <td class="text-center">${escapeHtml(s.Quantity)} ${escapeHtml(s.Unit)}</td>
-                <td class="text-end tabular-nums">${escapeHtml(formatVND(s.UnitPrice))}</td>
-                <td class="text-end fw-semibold tabular-nums">${escapeHtml(formatVND(lineTotal))}</td>
+                <td class="text-end tabular-nums text-nowrap">${escapeHtml(formatVND(s.UnitPrice))}</td>
+                <td class="text-end fw-semibold tabular-nums text-nowrap">${escapeHtml(formatVND(lineTotal))}</td>
               </tr>
             `;
           })
@@ -498,7 +526,7 @@
       if (b.Status === 'Cancelled') {
         qrImg.classList.add('d-none');
         qrPaidBadge.classList.add('d-none');
-        qrTitle.textContent = 'Đơn đã hủy — Không áp dụng thanh toán';
+        qrTitle.textContent = 'Đơn đã hủy: Không áp dụng thanh toán';
         qrDetails.classList.add('d-none');
         qrBox.classList.remove('d-none');
       } else if (b.PaymentStatus === 'Paid') {

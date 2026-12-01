@@ -189,7 +189,9 @@
     const $ = (id) => document.getElementById(id);
 
     function formatDate(text) {
-      return String(text).split('-').reverse().join('/');
+      if (!text) return '-';
+      const clean = String(text).trim().slice(0, 10);
+      return clean.split('-').reverse().join('/');
     }
 
     function actionButtons(b) {
@@ -314,7 +316,7 @@
           title: 'Xác nhận Check-in',
           confirmLabel: 'Xác nhận Check-in',
           confirmClass: 'btn btn-primary btn-sm',
-          question: `Check-in đơn ${code} (phòng ${booking.RoomNumbers})?`,
+          question: `Check-in đơn ${code} (phòng ${booking.RoomNumbers || 'chưa gắn phòng'})?`,
           run: () => changeStatus('CheckedIn'),
           done: `Đã Check-in đơn ${code}.`,
         },

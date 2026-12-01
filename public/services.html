@@ -156,8 +156,8 @@
               <select id="filterSort" class="form-select form-select-sm">
                 <option value="serviceId_asc">Mã DV (tăng dần)</option>
                 <option value="category_asc">Theo nhóm dịch vụ</option>
-                <option value="name_asc">Tên dịch vụ (A → Z)</option>
-                <option value="name_desc">Tên dịch vụ (Z → A)</option>
+                <option value="name_asc">Tên dịch vụ (A - Z)</option>
+                <option value="name_desc">Tên dịch vụ (Z - A)</option>
                 <option value="price_asc">Đơn giá (tăng dần)</option>
                 <option value="price_desc">Đơn giá (giảm dần)</option>
               </select>
@@ -258,8 +258,8 @@
                 <option value="Ăn uống">Ăn uống</option>
                 <option value="Vận chuyển">Vận chuyển</option>
                 <option value="Giặt là">Giặt là</option>
-                <option value="Spa & Thư giãn">Spa &amp; Thư giãn</option>
-                <option value="Tour & Tiện ích">Tour &amp; Tiện ích</option>
+                <option value="Spa &amp; Thư giãn">Spa &amp; Thư giãn</option>
+                <option value="Tour &amp; Tiện ích">Tour &amp; Tiện ích</option>
               </select>
               <div class="invalid-feedback" id="errCategory"></div>
             </div>
@@ -488,7 +488,7 @@
       document.getElementById('paginationMeta').textContent =
         state.total === 0
           ? 'Không có bản ghi hiển thị'
-          : `Hiển thị ${startIdx}–${endIdx} trong tổng số ${state.total} dịch vụ`;
+          : `Hiển thị ${startIdx}-${endIdx} trong tổng số ${state.total} dịch vụ`;
     }
 
     function renderServicesTable() {

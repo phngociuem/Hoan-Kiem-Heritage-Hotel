@@ -545,7 +545,7 @@
         try {
           data = await apiFetch(`${url}?page=${page}&pageSize=50`);
         } catch (err) {
-          if (err.status === 404) throw new Error(`Chưa có API ${url} (Phần 2 của Đăng), chưa tải được danh sách.`);
+          if (err.status === 404) throw new Error(`Không thể tải danh sách từ API ${url}.`);
           throw err;
         }
         const list = data.items || data[key] || [];
@@ -662,7 +662,7 @@
         if (idType === 'Passport') {
           idInput.maxLength = 15;
           idInput.setAttribute('inputmode', 'text');
-          idInput.placeholder = '6–15 ký tự chữ hoặc số (VD: P1234567)';
+          idInput.placeholder = '6-15 ký tự chữ hoặc số (VD: P1234567)';
         } else if (idType === 'CMND') {
           idInput.maxLength = 9;
           idInput.setAttribute('inputmode', 'numeric');
@@ -715,7 +715,7 @@
         else if (!/^0\d{9}$/.test(payload.phone)) clientErr = 'Số điện thoại phải gồm đúng 10 chữ số, bắt đầu bằng 0.';
         else if (idType === 'CCCD' && !/^\d{12}$/.test(identityNumber)) clientErr = 'Số CCCD phải gồm đúng 12 chữ số.';
         else if (idType === 'CMND' && !/^\d{9}$/.test(identityNumber)) clientErr = 'Số CMND phải gồm đúng 9 chữ số.';
-        else if (idType === 'Passport' && !/^[A-Z0-9]{6,15}$/.test(identityNumber)) clientErr = 'Số hộ chiếu phải gồm 6–15 ký tự chữ in hoa hoặc số.';
+        else if (idType === 'Passport' && !/^[A-Z0-9]{6,15}$/.test(identityNumber)) clientErr = 'Số hộ chiếu phải gồm 6-15 ký tự chữ in hoa hoặc số.';
 
         if (clientErr) {
           errBox.textContent = clientErr;

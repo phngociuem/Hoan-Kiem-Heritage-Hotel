@@ -123,7 +123,7 @@
             <button type="button" class="filter-chip" data-segment="intl">Khách quốc tế (<span id="chipCountIntl">--</span>)</button>
             <button type="button" class="filter-chip" data-segment="domestic">Khách Việt Nam (<span id="chipCountDomestic">--</span>)</button>
             <button type="button" class="filter-chip" data-segment="vip">Khách thân thiết VIP (<span id="chipCountVip">--</span>)</button>
-            <button type="button" class="filter-chip" data-segment="noBooking">Chưa đặt phòng Q10 (<span id="chipCountNoBooking">--</span>)</button>
+            <button type="button" class="filter-chip" data-segment="noBooking">Chưa đặt phòng (<span id="chipCountNoBooking">--</span>)</button>
           </div>
           <form id="filterForm" class="row g-2 align-items-end">
             <div class="col-lg-4 col-md-6">
@@ -160,8 +160,8 @@
               <select id="filterSort" class="form-select form-select-sm">
                 <option value="createdAt_desc">Mới tạo gần đây</option>
                 <option value="createdAt_asc">Ngày tạo cũ nhất</option>
-                <option value="name_asc">Họ tên (A → Z)</option>
-                <option value="name_desc">Họ tên (Z → A)</option>
+                <option value="name_asc">Họ tên (A - Z)</option>
+                <option value="name_desc">Họ tên (Z - A)</option>
                 <option value="id_asc">Mã khách hàng (tăng dần)</option>
                 <option value="id_desc">Mã khách hàng (giảm dần)</option>
               </select>
@@ -195,17 +195,15 @@
                   <th class="text-center" style="width: 56px;">STT</th>
                   <th>Mã KH</th>
                   <th>Họ và tên</th>
-                  <th>Số điện thoại</th>
-                  <th>Email</th>
+                  <th>Liên hệ</th>
                   <th>Giấy tờ &amp; Quốc tịch</th>
                   <th>Địa chỉ</th>
-                  <th>Ngày tạo</th>
                   <th class="text-end">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="customersTableBody">
                 <tr>
-                  <td colspan="9" class="text-center text-muted py-5">
+                  <td colspan="7" class="text-center text-muted py-5">
                     <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
                     Đang tải danh sách khách hàng...
                   </td>
@@ -450,9 +448,13 @@
 
     function formatDateVN(value) {
       if (!value) return '-';
+      if (typeof value === 'string') {
+        const m = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+      }
       const d = new Date(String(value).replace(' ', 'T'));
       if (Number.isNaN(d.getTime())) return String(value);
-      return d.toLocaleDateString('vi-VN');
+      return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
     }
 
     function getBookingStatusBadge(status) {
@@ -464,7 +466,7 @@
       const tbody = document.getElementById('customersTableBody');
       tbody.innerHTML = `
         <tr>
-          <td colspan="9" class="text-center text-muted py-5">
+          <td colspan="7" class="text-center text-muted py-5">
             <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
             Đang tải dữ liệu khách hàng...
           </td>
@@ -512,14 +514,14 @@
         withEl.textContent = summary.withBookingsCount ?? 0;
         withoutEl.textContent = noBkCount;
         withNote.textContent = `Gồm ${vipCount} khách thân thiết (VIP)`;
-        withoutNote.textContent = 'Khách chưa từng đặt (Q10)';
+        withoutNote.textContent = 'Khách chưa từng đặt phòng';
         chipVipEl.textContent = vipCount;
         chipNoBkEl.textContent = noBkCount;
       } else {
-        withEl.textContent = '—';
-        withoutEl.textContent = '—';
-        withNote.textContent = 'Chờ bảng Bookings (Phần 3)';
-        withoutNote.textContent = 'Chờ bảng Bookings (Phần 3)';
+        withEl.textContent = '-';
+        withoutEl.textContent = '-';
+        withNote.textContent = 'Chưa có dữ liệu đặt phòng';
+        withoutNote.textContent = 'Chưa có dữ liệu đặt phòng';
         chipVipEl.textContent = '0';
         chipNoBkEl.textContent = '0';
       }
@@ -555,7 +557,7 @@
       document.getElementById('paginationMeta').textContent =
         state.total === 0
           ? 'Không có bản ghi hiển thị'
-          : `Hiển thị ${startIdx}–${endIdx} trong tổng số ${state.total} khách hàng`;
+          : `Hiển thị ${startIdx}-${endIdx} trong tổng số ${state.total} khách hàng`;
     }
 
     function renderCustomersTable() {
@@ -566,7 +568,7 @@
       if (state.customers.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="9" class="text-center py-5">
+            <td colspan="7" class="text-center py-5">
               <div class="text-muted mb-2">Không tìm thấy khách hàng nào khớp điều kiện tìm kiếm.</div>
               <button type="button" class="btn btn-outline-secondary btn-sm" id="btnEmptyReset">Xóa bộ lọc</button>
             </td>
@@ -591,7 +593,7 @@
             : '<span class="small text-muted fst-italic">Chưa cung cấp</span>';
           const addressText = c.Address || '';
           const addressHtml = addressText
-            ? `<div class="small text-muted address-truncate" title="${escapeHtml(addressText)}">${escapeHtml(addressText)}</div>`
+            ? `<div class="small text-muted address-truncate" style="max-width: 140px;" title="${escapeHtml(addressText)}">${escapeHtml(addressText)}</div>`
             : '<span class="small text-muted fst-italic">-</span>';
 
           const idType = c.IdType || 'CCCD';
@@ -603,15 +605,20 @@
           return `
             <tr>
               <td class="text-center text-muted small">${stt}</td>
-              <td class="text-nowrap"><span class="code-badge code-badge-kh">${escapeHtml(formatCode('KH', c.CustomerID))}</span></td>
+              <td class="text-nowrap">
+                <span class="code-badge code-badge-kh">${escapeHtml(formatCode('KH', c.CustomerID))}</span>
+                <div class="small text-muted mt-1" style="font-size: 0.72rem;" title="${escapeHtml(formatDateTimeVN(c.CreatedAt))}">${escapeHtml(formatDateVN(c.CreatedAt))}</div>
+              </td>
               <td>
                 <div class="d-flex align-items-center gap-2">
                   <span class="cust-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
-                  <span class="fw-semibold text-dark text-nowrap">${escapeHtml(c.FullName)}</span>
+                  <span class="fw-semibold text-dark" style="max-width: 170px;">${escapeHtml(c.FullName)}</span>
                 </div>
               </td>
-              <td class="text-nowrap tabular-nums">${escapeHtml(c.Phone)}</td>
-              <td>${emailHtml}</td>
+              <td>
+                <div class="text-nowrap tabular-nums">${escapeHtml(c.Phone)}</div>
+                <div class="text-truncate" style="max-width: 190px;" title="${escapeHtml(c.Email || '')}">${emailHtml}</div>
+              </td>
               <td class="text-nowrap">
                 <div class="d-flex align-items-center gap-1">
                   <span class="badge border ${idBadgeClass}">${escapeHtml(idType)}</span>
@@ -620,10 +627,9 @@
                 <div class="small text-muted">${escapeHtml(nationalityText)}</div>
               </td>
               <td>${addressHtml}</td>
-              <td class="small text-muted text-nowrap">${escapeHtml(formatDateTimeVN(c.CreatedAt))}</td>
               <td class="text-end text-nowrap">
-                <a href="/booking-form.html?customerId=${encodeURIComponent(c.CustomerID)}" class="btn btn-hk-gold btn-sm">
-                  + Đặt phòng
+                <a href="/booking-form.html?customerId=${encodeURIComponent(c.CustomerID)}" class="btn btn-hk-gold btn-sm" title="Tạo đơn đặt phòng">
+                  + Đặt
                 </a>
                 <button type="button" class="btn btn-outline-secondary btn-sm btn-detail-cust" data-id="${escapeHtml(c.CustomerID)}">
                   Chi tiết
@@ -709,10 +715,10 @@
 
       if (idType === 'Passport') {
         labelEl.innerHTML = 'Số hộ chiếu (Passport) <span class="text-danger">*</span>';
-        inputEl.placeholder = '6–15 ký tự chữ hoa hoặc số (VD: P1234567)';
+        inputEl.placeholder = '6-15 ký tự chữ hoa hoặc số (VD: P1234567)';
         inputEl.setAttribute('inputmode', 'text');
         inputEl.maxLength = 15;
-        hintEl.textContent = 'Hộ chiếu quốc tế: 6–15 ký tự chữ cái viết hoa và chữ số, không dấu cách.';
+        hintEl.textContent = 'Hộ chiếu quốc tế: 6-15 ký tự chữ cái viết hoa và chữ số, không dấu cách.';
       } else if (idType === 'CMND') {
         labelEl.innerHTML = 'Số CMND <span class="text-danger">*</span>';
         inputEl.placeholder = 'Đúng 9 chữ số';
@@ -751,7 +757,7 @@
       let valid = true;
 
       if (!payload.fullName || payload.fullName.length > 100) {
-        setFieldError('fullName', 'Vui lòng nhập họ và tên khách hàng (1–100 ký tự).');
+        setFieldError('fullName', 'Vui lòng nhập họ và tên khách hàng (1-100 ký tự).');
         valid = false;
       }
       if (!/^0\d{9}$/.test(payload.phone)) {
@@ -759,7 +765,7 @@
         valid = false;
       }
       if (!payload.nationality || payload.nationality.length > 60) {
-        setFieldError('nationality', 'Vui lòng nhập quốc tịch (1–60 ký tự).');
+        setFieldError('nationality', 'Vui lòng nhập quốc tịch (1-60 ký tự).');
         valid = false;
       }
       if (payload.idType === 'CCCD' && !/^\d{12}$/.test(payload.identityNumber)) {
@@ -769,7 +775,7 @@
         setFieldError('identityNumber', 'Số CMND phải gồm đúng 9 chữ số.');
         valid = false;
       } else if (payload.idType === 'Passport' && !/^[A-Z0-9]{6,15}$/.test(payload.identityNumber)) {
-        setFieldError('identityNumber', 'Số hộ chiếu phải gồm 6–15 ký tự chữ in hoa hoặc số.');
+        setFieldError('identityNumber', 'Số hộ chiếu phải gồm 6-15 ký tự chữ in hoa hoặc số.');
         valid = false;
       }
       if (payload.email && (payload.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email))) {
@@ -839,7 +845,7 @@
         if (!data.hasBookingsTable || !spending) {
           spendingHtml = `
             <div class="text-muted small">
-              Chưa phát sinh giao dịch — bảng dữ liệu đơn đặt phòng (<code>Bookings</code>) chưa được khởi tạo trong hệ thống.
+              Chưa phát sinh giao dịch: bảng dữ liệu đơn đặt phòng (<code>Bookings</code>) chưa được khởi tạo trong hệ thống.
             </div>
           `;
         } else {
@@ -873,7 +879,7 @@
         if (!data.hasBookingsTable) {
           historyHtml = `
             <div class="text-muted small py-2">
-              Chưa phát sinh giao dịch đặt phòng (bảng <code>Bookings</code> của Phần 3 chưa được tạo).
+              Chưa phát sinh giao dịch đặt phòng.
             </div>
           `;
         } else if (bookings.length === 0) {

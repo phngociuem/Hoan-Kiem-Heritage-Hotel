@@ -70,7 +70,7 @@
             <div class="col-md-4">
               <div class="kpi-card">
                 <div class="kpi-title">Bản sao lưu gần nhất</div>
-                <div class="kpi-number mt-1 fs-5" id="statLatestBackup">--</div>
+                <div class="kpi-number mt-1 fs-5 text-truncate" id="statLatestBackup">--</div>
                 <div class="kpi-note" id="statLatestTime">Chưa có dữ liệu</div>
               </div>
             </div>
@@ -208,6 +208,7 @@
 
       if (count === 0) {
         document.getElementById('statLatestBackup').textContent = 'Chưa có';
+        document.getElementById('statLatestBackup').title = '';
         document.getElementById('statLatestTime').textContent = 'Nhấn "+ Tạo bản sao lưu" để tạo mới';
         document.getElementById('statTotalSize').textContent = '0 KB';
         return;
@@ -215,7 +216,9 @@
 
       const latest = state.backups[0];
       const totalBytes = state.backups.reduce((sum, item) => sum + (Number(item.sizeBytes) || 0), 0);
-      document.getElementById('statLatestBackup').textContent = latest.fileName;
+      const latestEl = document.getElementById('statLatestBackup');
+      latestEl.textContent = latest.fileName;
+      latestEl.title = latest.fileName;
       document.getElementById('statLatestTime').textContent = formatDateTimeVN(latest.createdAt);
       document.getElementById('statTotalSize').textContent = formatBytes(totalBytes);
     }
@@ -229,7 +232,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="5" class="text-center text-muted py-5">
-              Chưa có file sao lưu nào trong thư mục <code>backup/</code>. Hãy bấm <strong>+ Tạo bản sao lưu</strong>.
+              Chưa có file sao lưu nào trên máy chủ SQL Server. Hãy bấm <strong>+ Tạo bản sao lưu</strong>.
             </td>
           </tr>
         `;

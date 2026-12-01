@@ -131,19 +131,20 @@ function showToast(message, type = 'success') {
   if (!container) {
     container = document.createElement('div');
     container.id = 'toastContainer';
-    container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+    container.className = 'toast-container position-fixed bottom-0 end-0 p-3 no-print';
     container.style.zIndex = '1080';
     document.body.appendChild(container);
   }
 
   const colorClass = type === 'danger' ? 'text-bg-danger' : type === 'warning' ? 'text-bg-warning' : 'text-bg-success';
+  const closeBtnClass = type === 'warning' ? 'btn-close me-2 m-auto' : 'btn-close btn-close-white me-2 m-auto';
   const toastEl = document.createElement('div');
   toastEl.className = `toast align-items-center ${colorClass} border-0`;
   toastEl.setAttribute('role', 'alert');
   toastEl.innerHTML = `
     <div class="d-flex">
       <div class="toast-body">${escapeHtml(message)}</div>
-      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      <button type="button" class="${closeBtnClass}" data-bs-dismiss="toast" aria-label="Đóng"></button>
     </div>
   `;
   container.appendChild(toastEl);
@@ -259,7 +260,8 @@ function ensureChangePasswordModal() {
 }
 
 function getInitialsShort(name) {
-  const parts = String(name || 'HK').trim().split(/\s+/).filter(Boolean);
+  const cleaned = String(name || 'HK').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'HK';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -316,7 +318,7 @@ function renderSidebar(activePage, user) {
       items: [
         { id: 'reports', label: 'Báo cáo doanh thu', href: '/reports.html', adminOnly: true },
         { id: 'users', label: 'Nhân viên & Tài khoản', href: '/users.html', adminOnly: true },
-        { id: 'backup', label: 'Sao lưu & Phục hồi', href: '/backup.html', adminOnly: true },
+        { id: 'backup', label: 'Sao lưu & Khôi phục', href: '/backup.html', adminOnly: true },
       ],
     },
   ];
@@ -376,7 +378,7 @@ function renderSidebar(activePage, user) {
         <div class="sidebar-user-meta flex-grow-1">
           <div class="small text-light fw-semibold text-truncate" title="${escapeHtml(user.fullName)}">${escapeHtml(user.fullName)}</div>
           <div class="d-flex align-items-center justify-content-between gap-1 mt-1">
-            <span class="small text-secondary text-truncate">@${escapeHtml(user.username)}</span>
+            <span class="small text-truncate" style="color: #b9c5d6;">@${escapeHtml(user.username)}</span>
             ${roleBadgeHtml}
           </div>
         </div>
@@ -440,7 +442,12 @@ function initFormAriaSync() {
   });
   const syncField = (el) => {
     if (!el || !el.matches || !el.matches('input, select, textarea') || !el.checkValidity) return;
-    const isInvalid = el.matches(':user-invalid');
+    let isInvalid = false;
+    try {
+      isInvalid = el.matches(':user-invalid');
+    } catch {
+      isInvalid = !el.checkValidity();
+    }
     el.classList.toggle('user-invalid-fallback', isInvalid);
     el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
   };

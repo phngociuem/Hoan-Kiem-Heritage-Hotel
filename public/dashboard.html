@@ -189,7 +189,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="/js/layout.js"></script>
   <script>
     let dashChart = null;
@@ -247,7 +247,7 @@
                 subLineHtml = `<div class="small fw-semibold text-primary text-truncate" title="${escapeHtml(`${guestName} (${r.ActiveBookingCode || ''})`)}">${escapeHtml(guestName)}</div>`
                   + `<div class="small text-muted text-truncate" style="font-size: 0.72rem;">${escapeHtml(r.ActiveBookingCode || '')}${outDate ? ` · ${escapeHtml(outDate)}` : ''}</div>`;
                 quickAction = `
-                  <div class="d-flex gap-1">
+                  <div class="d-flex flex-wrap gap-1">
                     <a href="/booking-form.html?id=${escapeHtml(r.ActiveBookingID)}" class="btn btn-outline-primary btn-sm flex-fill room-tile-action">Đơn / DV</a>
                     <a href="/invoice.html?id=${escapeHtml(r.ActiveBookingID)}" class="btn btn-outline-secondary btn-sm flex-fill room-tile-action">Hóa đơn</a>
                   </div>
@@ -357,7 +357,13 @@
             y: {
               beginAtZero: true,
               ticks: {
-                callback: (val) => `${new Intl.NumberFormat('vi-VN').format(val / 1000000)}M`,
+                callback: (val) => {
+                  const num = Number(val) || 0;
+                  if (num >= 1000000000) return `${(num / 1000000000).toFixed(1).replace(/\.0$/, '').replace('.', ',')} tỷ`;
+                  if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, '').replace('.', ',')} tr`;
+                  if (num >= 1000) return `${Math.round(num / 1000)} k`;
+                  return String(num);
+                },
               },
             },
           },
@@ -451,7 +457,9 @@
 
       if (summaryRes.bookingsSummary) {
         document.getElementById('statBookingActive').textContent =
-          `${summaryRes.bookingsSummary.CheckedInCount ?? 0} đang ở · ${summaryRes.bookingsSummary.ConfirmedCount ?? 0} sắp nhận`;
+          `${summaryRes.bookingsSummary.CheckedInCount ?? 0} đơn đang ở · ${summaryRes.bookingsSummary.ConfirmedCount ?? 0} đơn sắp nhận`;
+      } else {
+        document.getElementById('statBookingActive').textContent = '0 đơn đang ở · 0 đơn sắp nhận';
       }
 
       const tbody = document.getElementById('roomTypeSummaryBody');

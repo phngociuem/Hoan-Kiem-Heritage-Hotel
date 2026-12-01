@@ -65,7 +65,7 @@ CREATE TABLE dbo.Services (
 GO
 
 -- ============================================================
--- 3. Du lieu mau: 25 khach hang Viet Nam (ID 1 -> 25)
+-- 3. Du lieu mau: 25 khach hang (21 Viet Nam va 4 quoc te, ID 1..25)
 -- Luu y cho Phan 3 & Q10: 3 khach hang cuoi (ID 23, 24, 25)
 -- KHONG duoc gan don dat phong nao de phuc vu cau truy van Q10.
 -- ============================================================

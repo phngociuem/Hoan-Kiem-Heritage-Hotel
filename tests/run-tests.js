@@ -252,38 +252,64 @@ async function runSqlAudit() {
 
   // 2e. Q08 theo tang (MIN < AVG < MAX), Q10, Q11, Q12
   const q08 = await pool.request().query(`
-    SELECT r.Floor, COUNT(r.RoomID) AS Rooms, MIN(rt.BasePrice) AS MinP, AVG(rt.BasePrice) AS AvgP, MAX(rt.BasePrice) AS MaxP
+    SELECT
+      r.Floor,
+      COUNT(r.RoomID) AS TotalRooms,
+      SUM(CASE WHEN r.Status = N'Available' THEN 1 ELSE 0 END) AS AvailableRooms,
+      MIN(rt.BasePrice) AS MinP,
+      CAST(AVG(rt.BasePrice) AS DECIMAL(12,2)) AS AvgP,
+      MAX(rt.BasePrice) AS MaxP
     FROM dbo.Rooms AS r
     INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
     GROUP BY r.Floor
-    HAVING COUNT(r.RoomID) >= 1
     ORDER BY r.Floor ASC
   `);
   assert.equal(q08.recordset.length, 4, 'Q08 phai tra ve du 4 tang');
   assert.ok(q08.recordset.some((row) => Number(row.MinP) < Number(row.AvgP) && Number(row.AvgP) < Number(row.MaxP)), 'Q08 phai co tang thoa MIN < AVG < MAX');
 
   const q10 = await pool.request().query(`
-    SELECT c.CustomerID FROM dbo.Customers AS c
-    LEFT JOIN dbo.Bookings AS b ON c.CustomerID = b.CustomerID
+    SELECT c.CustomerID
+    FROM dbo.Customers AS c
+    LEFT JOIN dbo.Bookings AS b
+      ON c.CustomerID = b.CustomerID
+      AND b.Status <> N'Cancelled'
     WHERE b.BookingID IS NULL
+    ORDER BY c.CustomerID ASC
   `);
-  assert.ok(q10.recordset.length >= 3, 'Q10 phai tim duoc it nhat 3 khach chua dat phong');
+  assert.equal(q10.recordset.length, 3, 'Q10 phai tim duoc dung 3 khach chua co don hop le');
 
   const q11 = await pool.request().query(`
-    SELECT r.RoomID, rt.BasePrice
-    FROM dbo.Rooms AS r INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
-    WHERE rt.BasePrice = (SELECT MAX(BasePrice) FROM dbo.RoomTypes)
+    SELECT r.RoomID, r.RoomNumber
+    FROM dbo.Rooms AS r
+    INNER JOIN dbo.RoomTypes AS rt ON r.RoomTypeID = rt.RoomTypeID
+    LEFT JOIN (
+      SELECT DISTINCT br.RoomID
+      FROM dbo.BookingRooms AS br
+      INNER JOIN dbo.Bookings AS b ON br.BookingID = b.BookingID
+      WHERE b.Status <> N'Cancelled'
+    ) AS ab ON r.RoomID = ab.RoomID
+    WHERE ab.RoomID IS NULL
+    ORDER BY r.RoomNumber ASC
   `);
-  assert.ok(q11.recordset.length >= 1, 'Q11 phai tim thay hang phong dat nhat');
+  assert.deepEqual(
+    q11.recordset.map((row) => row.RoomNumber),
+    ['404', '405'],
+    'Q11 phai tim dung 2 phong chua co don hop le (404, 405)'
+  );
 
   const q12 = await pool.request().query(`
-    ;WITH ServiceCounts AS (
-      SELECT ServiceID, COUNT(*) AS Cnt FROM dbo.BookingServices GROUP BY ServiceID
-    )
-    SELECT s.ServiceID, ISNULL(sc.Cnt, 0) AS Cnt
-    FROM dbo.Services AS s LEFT JOIN ServiceCounts AS sc ON s.ServiceID = sc.ServiceID
+    SELECT s.ServiceID, s.ServiceName
+    FROM dbo.Services AS s
+    LEFT JOIN dbo.BookingServices AS bs ON s.ServiceID = bs.ServiceID
+    WHERE bs.BookingServiceID IS NULL
+    ORDER BY s.ServiceID ASC
   `);
-  assert.equal(q12.recordset.length, 18, 'Q12 phai duyet du 18 dich vu');
+  assert.equal(q12.recordset.length, 2, 'Q12 phai tim dung 2 dich vu chua tung duoc su dung');
+  assert.deepEqual(
+    q12.recordset.map((row) => row.ServiceID),
+    [17, 18],
+    'Q12 phai tra ve dung 2 dich vu ID 17, 18'
+  );
   pass('Cac truy van Q08 (4 tang), Q10, Q11, Q12 hoat dong dung');
 
   // 2f. Kiem thu CHECK constraints & Trigger capacity trong TRANSACTION + ROLLBACK
@@ -764,7 +790,7 @@ async function runHttpAndLifecycleTests() {
 }
 
 async function main() {
-  console.log('=== HOAN KIEM HERITAGE HOTEL — AUTOMATED TEST SUITE ===');
+  console.log('=== HOAN KIEM HERITAGE HOTEL - AUTOMATED TEST SUITE ===');
   try {
     await runStaticChecks();
     await runSqlAudit();
