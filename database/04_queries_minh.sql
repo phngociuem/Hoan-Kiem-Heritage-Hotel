@@ -4,8 +4,7 @@
 USE HoanKiemHeritageHotel;
 GO
 
--- Q08 (chay ngay sau 01_part1_master_rooms.sql):
--- Thong ke so phong, phong san sang, gia thap nhat, cao nhat va trung binh theo tung tang
+-- Q08: Thong ke so phong, phong san sang va gia theo tung tang
 SELECT
     r.Floor,
     COUNT(r.RoomID) AS TotalRooms,
@@ -20,8 +19,7 @@ GROUP BY r.Floor
 ORDER BY r.Floor ASC;
 GO
 
--- Q03 (chay sau khi da chay 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):
--- Dem so don dat hop le (bo don da huy) theo tung phong
+-- Q03: Dem so don dat hop le theo tung phong
 SELECT
     r.RoomID,
     r.RoomNumber,
@@ -40,9 +38,7 @@ GROUP BY r.RoomID, r.RoomNumber, r.Floor, rt.TypeName
 ORDER BY BookingCount DESC, r.RoomNumber ASC;
 GO
 
--- Q11 (chay sau khi da chay 01_part3_bookings.sql cua Nguyen Tien Anh - 24080377):
--- Tim cac phong chua co don dat nao (hoac chi tung co don Cancelled)
--- Mau phong 404 va 405 khong duoc gan don nao de kiem tra truy van nay.
+-- Q11: Tim cac phong chua co don dat hop le (mau 404, 405)
 SELECT
     r.RoomID,
     r.RoomNumber,

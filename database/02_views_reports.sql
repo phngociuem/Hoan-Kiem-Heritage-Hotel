@@ -1,6 +1,5 @@
 -- Phan 4 - Quach Le Viet Bach (24080426)
--- View vw_BookingInvoiceDetail (in hoa don), View vw_RevenueSummary va Stored Procedure sp_GetRevenueReport.
--- Thu tu chay: chay sau khi da chay xong 01_part1_master_rooms.sql, 01_part2_customers_services.sql va 01_part3_bookings.sql.
+-- Views va Stored Procedure bao cao doanh thu
 
 SET NOCOUNT ON;
 GO
@@ -8,12 +7,7 @@ GO
 USE HoanKiemHeritageHotel;
 GO
 
--- ============================================================
--- 1. VIEW: dbo.vw_BookingInvoiceDetail
--- Gom thong tin khach hang, don dat phong, so dem luu tru (fn_CalculateNights)
--- va nhan vien tao don de phuc vu trang in hoa don A4/PDF.
--- Luu y: Liet ke ro tung cot, khong su dung SELECT *.
--- ============================================================
+-- 1. View chi tiet hoa don
 IF OBJECT_ID(N'dbo.vw_BookingInvoiceDetail', N'V') IS NOT NULL
     DROP VIEW dbo.vw_BookingInvoiceDetail;
 GO
@@ -53,10 +47,7 @@ INNER JOIN dbo.Users AS u
     ON b.CreatedByUserID = u.UserID;
 GO
 
--- ============================================================
--- 1B. VIEW: dbo.vw_CustomerServiceProfile (Phan 2 - Ngo Hai Dang)
--- Gom vao 02_views_reports.sql de du 4 View ngay sau 4 script khoi tao chinh.
--- ============================================================
+-- 1B. View ho so chi tieu khach hang (Phan 2 - Ngo Hai Dang)
 IF OBJECT_ID(N'dbo.vw_CustomerServiceProfile', N'V') IS NOT NULL
     DROP VIEW dbo.vw_CustomerServiceProfile;
 GO
@@ -103,16 +94,7 @@ LEFT JOIN (
     ON c.CustomerID = sa.CustomerID;
 GO
 
--- ============================================================
--- 2. VIEW: dbo.vw_RevenueSummary
--- Tong hop doanh thu phong va doanh thu dich vu theo tung don dat phong hop le.
--- Ky thuat chong trung lap:
---   - Tong hop tien phong theo BookingID tu dbo.BookingRooms truoc.
---   - Tong hop tien dich vu theo BookingID tu dbo.BookingServices truoc.
---   - Sau do moi LEFT JOIN voi dbo.Bookings (loai bo don trang thai Cancelled).
---   - Khong JOIN truc tiep BookingRooms voi BookingServices cung luc.
---   - Liet ke ro tung cot, khong su dung SELECT *.
--- ============================================================
+-- 2. View tong hop doanh thu theo don (gom phong va dich vu rieng truoc khi join de tranh trung lap)
 IF OBJECT_ID(N'dbo.vw_RevenueSummary', N'V') IS NOT NULL
     DROP VIEW dbo.vw_RevenueSummary;
 GO
@@ -171,15 +153,7 @@ LEFT JOIN ServiceAgg AS sa
 WHERE b.Status <> N'Cancelled';
 GO
 
--- ============================================================
--- 3. STORED PROCEDURE: dbo.sp_GetRevenueReport
--- Bao cao doanh thu tong hop tu View dbo.vw_RevenueSummary.
--- Tham so:
---   @FromDate   DATE         = NULL     (loc tu ngay CheckInDate)
---   @ToDate     DATE         = NULL     (loc den ngay CheckInDate)
---   @PeriodType NVARCHAR(10) = N'month' ('day', 'month', 'quarter', 'year')
---   @RoomTypeID INT          = NULL     (loc don co su dung hang phong nay)
--- ============================================================
+-- 3. SP bao cao doanh thu theo ngay / thang / quy / nam
 IF OBJECT_ID(N'dbo.sp_GetRevenueReport', N'P') IS NOT NULL
     DROP PROCEDURE dbo.sp_GetRevenueReport;
 GO

@@ -1,6 +1,5 @@
 ﻿-- Phan 3 - Nguyen Tien Anh (24080377)
--- Bo truy van phan he Dat phong (Q01, Q06, Q07)
--- Chay sau 01_part1, 01_part2 va 01_part3.
+-- Truy van phan he Dat phong (Q01, Q06, Q07)
 
 USE HoanKiemHeritageHotel;
 GO

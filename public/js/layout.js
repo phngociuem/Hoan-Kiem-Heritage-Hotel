@@ -1,4 +1,4 @@
-// Tien ich dung chung cho Frontend (chong XSS, dinh dang tien te, goi API va render Sidebar)
+// Tien ich dung chung cho Frontend
 
 function escapeHtml(value) {
   if (value === null || value === undefined) return '';

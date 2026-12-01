@@ -1,11 +1,5 @@
 -- Phan 4 - Quach Le Viet Bach (24080426)
--- 3 cau truy van phan tich doanh thu va khach hang: Q04, Q05, Q09.
--- Thu tu chay chuan tren SSMS 19 / Azure Data Studio:
---   1. database/01_part1_master_rooms.sql
---   2. database/01_part2_customers_services.sql
---   3. database/01_part3_bookings.sql
---   4. database/02_views_reports.sql (chua View dbo.vw_RevenueSummary)
---   5. database/04_queries_bach.sql (file nay)
+-- Truy van phan tich doanh thu va khach hang (Q04, Q05, Q09)
 
 SET NOCOUNT ON;
 GO
@@ -13,11 +7,7 @@ GO
 USE HoanKiemHeritageHotel;
 GO
 
--- ============================================================
--- Q04 (GROUP BY + HAVING)
--- Tim khach hang co tu 2 don dat phong tro len (khong tinh don Cancelled)
--- va tong chi tieu tu 5.000.000 VND tro len.
--- ============================================================
+-- Q04: Khach hang co tu 2 don hop le va tong chi tieu tu 5.000.000 VND tro len
 SELECT
     c.CustomerID,
     c.FullName                                        AS CustomerName,
@@ -45,12 +35,7 @@ ORDER BY
     c.CustomerID ASC;
 GO
 
--- ============================================================
--- Q05 (GROUP BY + HAVING)
--- Thong ke cac thang co tong doanh thu tren 20.000.000 VND
--- (su dung View dbo.vw_RevenueSummary da loai don Cancelled
---  va da tach tong hop BookingRooms / BookingServices chong trung lap).
--- ============================================================
+-- Q05: Cac thang co tong doanh thu tren 20.000.000 VND
 SELECT
     YEAR(v.CheckInDate)                               AS ReportYear,
     MONTH(v.CheckInDate)                              AS ReportMonth,
@@ -72,11 +57,7 @@ ORDER BY
     ReportMonth ASC;
 GO
 
--- ============================================================
--- Q09 (SUM, COUNT, AVG)
--- Tong hop doanh thu theo tung quy:
--- tong doanh thu, doanh thu phong/dich vu, so luong don va gia tri trung binh moi don.
--- ============================================================
+-- Q09: Tong hop doanh thu theo tung quy
 SELECT
     YEAR(v.CheckInDate)                               AS ReportYear,
     DATEPART(QUARTER, v.CheckInDate)                  AS ReportQuarter,

@@ -1,7 +1,5 @@
 -- Phan 1 - Nguyen Ngoc Minh (24080439)
--- Khoi tao DB HoanKiemHeritageHotel, 3 bang goc (Users, RoomTypes, Rooms),
--- du lieu mau Ha Noi, ham fn_CalculateNights va view vw_RoomOverview.
--- Mo trong SSMS 19 va bam Execute (F5).
+-- Tao DB HoanKiemHeritageHotel, Users, RoomTypes, Rooms, fn_CalculateNights va vw_RoomOverview
 
 SET NOCOUNT ON;
 GO
@@ -143,7 +141,7 @@ BEGIN
 END;
 GO
 
--- 6. View thong tin phong va hang phong (liet ke ro cot, khong dung SELECT *)
+-- View thong tin phong va hang phong
 CREATE VIEW dbo.vw_RoomOverview
 AS
 SELECT

@@ -1,7 +1,5 @@
 -- Phan 2 - Ngo Hai Dang (24080381)
--- Tao 2 bang Customers va Services kem du lieu mau Ha Noi.
--- Chay sau khi da chay database/01_part1_master_rooms.sql.
--- Tren SSMS 19 (Windows) hoac VS Code MSSQL (macOS): mo file va bam Execute (F5 / Cmd+Shift+E).
+-- Tao bang Customers, Services va du lieu mau
 
 SET NOCOUNT ON;
 GO
@@ -23,9 +21,7 @@ IF OBJECT_ID(N'dbo.Customers', N'U') IS NOT NULL
     DROP TABLE dbo.Customers;
 GO
 
--- ============================================================
--- 1. Bang Customers (Quan ly thong tin khach hang luu tru)
--- ============================================================
+-- Bang Customers
 CREATE TABLE dbo.Customers (
     CustomerID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Customers PRIMARY KEY,
     FullName       NVARCHAR(100)     NOT NULL,
@@ -51,9 +47,7 @@ ON dbo.Customers (Email)
 WHERE Email IS NOT NULL;
 GO
 
--- ============================================================
--- 2. Bang Services (Quan ly danh muc dich vu khach san)
--- ============================================================
+-- Bang Services
 CREATE TABLE dbo.Services (
     ServiceID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Services PRIMARY KEY,
     ServiceName NVARCHAR(100)     NOT NULL CONSTRAINT UQ_Services_ServiceName UNIQUE,
@@ -64,11 +58,7 @@ CREATE TABLE dbo.Services (
 );
 GO
 
--- ============================================================
--- 3. Du lieu mau: 25 khach hang (21 Viet Nam va 4 quoc te, ID 1..25)
--- Luu y cho Phan 3 & Q10: 3 khach hang cuoi (ID 23, 24, 25)
--- KHONG duoc gan don dat phong nao de phuc vu cau truy van Q10.
--- ============================================================
+-- 25 khach hang mau (3 khach cuoi ID 23..25 chua dat phong de test Q10)
 INSERT INTO dbo.Customers (FullName, Phone, Email, IdType, IdentityNumber, Nationality, Address)
 VALUES
     (N'Nguyễn Văn Hùng',       N'0912345601', N'hung.nguyen@gmail.com',     N'CCCD',     N'001088001234', N'Việt Nam', N'Số 24 Hàng Bông, Hoàn Kiếm, Hà Nội'),
@@ -99,11 +89,7 @@ VALUES
     (N'Hồ Gia Huy',            N'0913878825', N'giahuy.ho@gmail.com',       N'CCCD',     N'079097015544', N'Việt Nam', N'89 Phan Xích Long, Phú Nhuận, TP. Hồ Chí Minh');
 GO
 
--- ============================================================
--- 4. Du lieu mau: 18 dich vu khach san tai Ha Noi (ID 1 -> 18)
--- Luu y cho Phan 3 & Q12: 2 dich vu cuoi (ID 17, 18)
--- KHONG duoc su dung trong BookingServices de phuc vu cau Q12.
--- ============================================================
+-- 18 dich vu mau (2 dich vu cuoi ID 17..18 chua su dung de test Q12)
 INSERT INTO dbo.Services (ServiceName, Category, UnitPrice, Unit, IsActive)
 VALUES
     (N'Buffet sáng Phố Cổ',                     N'Ăn uống',         250000.00,  N'Suất',   1),

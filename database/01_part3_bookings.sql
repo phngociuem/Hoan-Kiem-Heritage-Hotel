@@ -1,9 +1,5 @@
 -- Phan 3 - Nguyen Tien Anh (24080377)
--- 3 bang giao dich (Bookings, BookingRooms, BookingServices), SP sp_RecalculateBookingTotal,
--- 4 trigger (chan trung phong va suc chua, tu cap nhat tong tien set-based cho BookingRooms/BookingServices, cap nhat Bookings)
--- va du lieu mau 40 don dat phong.
--- Thu tu chay: 01_part1_master_rooms.sql -> 01_part2_customers_services.sql -> file nay.
--- Mo trong SSMS 19 va bam Execute (F5). Co the chay lai nhieu lan (reset du lieu Phan 3).
+-- Tao Bookings, BookingRooms, BookingServices, SP, Triggers va 40 don mau
 
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
