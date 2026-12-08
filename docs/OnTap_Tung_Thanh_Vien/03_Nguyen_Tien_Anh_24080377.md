@@ -19,13 +19,13 @@ Vai trò: Thành viên Phần 3 (`01_part3_bookings.sql`, 4 Set-Based Triggers, 
 
 ## 2. Nội dung thuyết trình Slide của bạn (Dạng BẢNG Song ngữ Anh - Việt)
 
-Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gian đọc gọn khoảng 42 giây).
+Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gian đọc gọn khoảng 30 giây).
 
-| Slide | Tiếng Anh (Đọc to, ~14s/slide) | Nghĩa tiếng Việt | Chỉ tay & Chuyển mic (EN) |
+| Slide | Tiếng Anh (Đọc to, ~10s/slide) | Nghĩa tiếng Việt | Chỉ tay & Chuyển mic (EN) |
 | :--- | :--- | :--- | :--- |
-| **Slide 7**<br>*(6. Master-Detail Bookings & 4 Triggers)*<br>**Nói sau Slide 6 của Đăng** | In Part 3, multi-room bookings run inside sql.Transaction. Four set-based triggers block overlapping dates, enforce total MaxGuests capacity, and auto-update TotalAmount, supported by queries Q01, Q06, and Q07. | Phần 3 đặt nhiều phòng trong `sql.Transaction`. Bốn Trigger chặn trùng lịch, chặn quá sức chứa `MaxGuests` và tự cộng `TotalAmount`, kèm câu Q01, Q06, Q07. | Chỉ form đặt phòng trái và bảng đơn phải.<br>**Chuyển:** *"Next, Bach will cover Slide 8."* |
-| **Slide 11**<br>*(10. A4 VietQR Invoice & 5-Step Live Demo)*<br>**Nói sau Slide 10 của Đăng** | Unpaid A4 invoices like HK2026-0040 generate dynamic VietQR codes and switch to Paid after check-out. On the right is our 5-step live demo plan. | Hóa đơn chưa thanh toán như `HK2026-0040` tự tạo mã VietQR và chuyển sang Đã thanh toán sau check-out. Bên phải là 5 bước demo trực tiếp. | Chỉ hóa đơn VietQR trái và 5 bước phải.<br>**Chuyển:** *"Next, Bach will show Slide 12."* |
-| **Slide 14**<br>*(Thank You & Ready for Live Demo)*<br>**Nói sau Slide 13 của Đăng (kết Slide)** | In short, our project combines set-based triggers, Dual CTE revenue views, and role-based backup security. Thank you for listening. Minh will now start our live demo. | Tóm lại, nhóm kết hợp Trigger theo tập dòng, View Dual CTE và bảo mật phân quyền kèm sao lưu. Cảm ơn thầy cô, Minh sẽ bắt đầu phần demo. | Trỏ 3 thẻ dưới (`Set-Based Triggers`, `Dual CTE Revenue`, `RBAC, BIN2 & Backup`).<br>**Chuyển:** Mời Minh mở Chrome bắt đầu Demo Bước 1. |
+| **Slide 7**<br>*(6. Master-Detail Bookings & 4 Triggers)*<br>**Nói sau Slide 6 của Đăng** | In Part 3, four triggers stop double booking, check guest limits, and update totals. My queries are Q01, Q06, and Q07. | Ở Phần 3, 4 Trigger chặn đặt trùng, kiểm tra giới hạn khách và tự cộng tổng tiền. Em phụ trách Q01, Q06 và Q07. | Chỉ form đặt phòng trái và bảng đơn phải.<br>**Chuyển:** *"Next, Bach will cover Slide 8."* |
+| **Slide 11**<br>*(10. A4 VietQR Invoice & 5-Step Live Demo)*<br>**Nói sau Slide 10 của Đăng** | Unpaid invoices show a VietQR code, then change to Paid after check-out. On the right are 5 demo steps. | Hóa đơn chưa thu tiền hiện mã VietQR, sau check-out đổi thành Đã thanh toán. Bên phải là 5 bước demo. | Chỉ hóa đơn VietQR trái và 5 bước phải.<br>**Chuyển:** *"Next, Bach will show Slide 12."* |
+| **Slide 14**<br>*(Thank You & Ready for Live Demo)*<br>**Nói sau Slide 13 của Đăng (kết Slide)** | In short, our system is clean, safe, and tested on SQL Server. Thank you. Minh will now start our live demo. | Tóm lại, hệ thống gọn, an toàn và đã test trên SQL Server. Cảm ơn thầy cô. Minh sẽ bắt đầu phần demo. | Trỏ 3 thẻ dưới (`Set-Based Triggers`, `Dual CTE Revenue`, `RBAC, BIN2 & Backup`).<br>**Chuyển:** Mời Minh mở Chrome bắt đầu Demo Bước 1. |
 
 ---
 

@@ -10,26 +10,26 @@ Kịch bản trình bày trọn vẹn 10 phút gồm **4 phút thuyết trình 1
 3. Bấm đúp `start.bat` (hoặc chạy `npm.cmd run dev`) để mở giao diện tại `http://localhost:3000`.
 4. Mở sẵn file `docs/g2_slide.pdf` (hoặc `docs/g2_slide.pptx`) toàn màn hình cạnh cửa sổ Chrome `http://localhost:3000`.
 
-### Giai đoạn 1 (Phút 0:00 - 3:30): Thuyết trình 14 Slide tiếng Anh (~14-15 giây/slide)
+### Giai đoạn 1 (Phút 0:00 - 3:00): Thuyết trình 14 Slide tiếng Anh (~10-12 giây/slide)
 
 Bấm chuyển slide đều tay và đọc câu nối tiếng Anh ngắn để người tiếp theo vào nhịp ngay:
 
 | Slide | Tiêu đề Slide tiếng Anh (`g2_slide.pptx`) | Người nói | Thời lượng | Câu nối chuyển mic bằng tiếng Anh |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Cover: Front Desk Booking, Stay & Billing Management | Minh | 15s | *(Mở đầu chào Hội đồng)* -> *Let's move to Slide 2.* |
-| 2 | 1. Front Desk Scope & 3-Tier Architecture | Minh | 14s | *Next, Dang will present Slide 3.* |
-| 3 | 2. 3NF Normalization (8 Tables, 59 Columns) | Đăng | 14s | *Now Bach will show our ERD on Slide 4.* |
-| 4 | 3. 8-Table ERD (`docs/g2_erd.png`) | Bách | 14s | *Back to Minh for Slide 5.* |
-| 5 | 4. Dashboard & 4-Floor Room Management | Minh | 14s | *Next, Dang will cover Slide 6.* |
-| 6 | 5. Domestic/International Customers & Services | Đăng | 14s | *Now Tien Anh will present Slide 7.* |
-| 7 | 6. Master-Detail Bookings & 4 Triggers | Tiến Anh | 15s | *Next, Bach will cover Slide 8.* |
-| 8 | 7. Dual CTE Revenue Reports & .bak Backup | Bách | 15s | *Next, Minh will cover Slide 9.* |
-| 9 | 8. User Management & 4 Operational Upgrades | Minh | 14s | *Next, Dang will share Slide 10.* |
-| 10 | 9. Business Insights Tab 3 (37 Valid 2026 Bookings) | Đăng | 14s | *Next, Tien Anh will present Slide 11.* |
-| 11 | 10. A4 VietQR Invoice & 5-Step Live Demo | Tiến Anh | 14s | *Next, Bach will show Slide 12.* |
-| 12 | 11. Automated Testing (`npm test`) | Bách | 14s | *Next, Dang will present Slide 13.* |
-| 13 | 12. 25% × 4 Contributions & 4 Future Tables | Đăng | 14s | *Finally, Tien Anh will wrap up on Slide 14.* |
-| 14 | Thank You for Listening / Ready for Live Demo & Q&A | Tiến Anh | 12s | *Minh will now start our live demo.* |
+| 1 | Cover: Front Desk Booking, Stay & Billing Management | Minh | 10s | *(Mở đầu chào Hội đồng)* -> *Let's move to Slide 2.* |
+| 2 | 1. Front Desk Scope & 3-Tier Architecture | Minh | 10s | *Now Dang will present Slide 3.* |
+| 3 | 2. 3NF Normalization (8 Tables, 59 Columns) | Đăng | 10s | *Now Bach will show Slide 4.* |
+| 4 | 3. 8-Table ERD (`docs/g2_erd.png`) | Bách | 10s | *Back to Minh for Slide 5.* |
+| 5 | 4. Dashboard & 4-Floor Room Management | Minh | 10s | *Next, Dang will present Slide 6.* |
+| 6 | 5. Domestic/International Customers & Services | Đăng | 10s | *Now Tien Anh will present Slide 7.* |
+| 7 | 6. Master-Detail Bookings & 4 Triggers | Tiến Anh | 11s | *Next, Bach will cover Slide 8.* |
+| 8 | 7. Dual CTE Revenue Reports & .bak Backup | Bách | 11s | *Next, Minh will cover Slide 9.* |
+| 9 | 8. User Management & 4 Operational Upgrades | Minh | 10s | *Next, Dang will show Slide 10.* |
+| 10 | 9. Business Insights Tab 3 (37 Valid 2026 Bookings) | Đăng | 10s | *Next, Tien Anh will show Slide 11.* |
+| 11 | 10. A4 VietQR Invoice & 5-Step Live Demo | Tiến Anh | 10s | *Next, Bach will show Slide 12.* |
+| 12 | 11. Automated Testing (`npm test`) | Bách | 11s | *Next, Dang will present Slide 13.* |
+| 13 | 12. 25% × 4 Contributions & 4 Future Tables | Đăng | 10s | *Finally, Tien Anh will wrap up Slide 14.* |
+| 14 | Thank You for Listening / Ready for Live Demo & Q&A | Tiến Anh | 10s | *Minh will now start our live demo.* |
 
 ### Giai đoạn 2 (Phút 4:00 - 10:00): Demo trực tiếp 6 phút (4 người x 1,5 phút)
 

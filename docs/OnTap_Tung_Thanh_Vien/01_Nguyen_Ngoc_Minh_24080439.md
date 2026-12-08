@@ -20,14 +20,14 @@ Vai trò: Trưởng nhóm, phụ trách Phần 1 (`01_part1_master_rooms.sql`, A
 
 ## 2. Nội dung thuyết trình Slide của bạn (Dạng BẢNG Song ngữ Anh - Việt)
 
-Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng thời gian đọc gọn khoảng 55 giây).
+Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng thời gian đọc gọn khoảng 40 giây).
 
-| Slide | Tiếng Anh (Đọc to, ~14s/slide) | Nghĩa tiếng Việt | Chỉ tay & Chuyển mic (EN) |
+| Slide | Tiếng Anh (Đọc to, ~10s/slide) | Nghĩa tiếng Việt | Chỉ tay & Chuyển mic (EN) |
 | :--- | :--- | :--- | :--- |
-| **Slide 1**<br>*(Cover: Hoan Kiem Heritage Hotel)*<br>**Mở đầu** | Good morning, Committee. We are Group 2 from VNU-HSB. Today we present our Front Desk Management System for Hoan Kiem Heritage Hotel on SQL Server 2019. | Chào quý thầy cô. Nhóm 2 VNU-HSB xin trình bày hệ thống Quản lý Quầy Lễ tân Khách sạn Hoàn Kiếm Heritage trên SQL Server 2019. | Trỏ tên 2 GVHD và khung `20 Rooms · 500.905M VND`.<br>**Chuyển:** *"Let's move to Slide 2."* |
-| **Slide 2**<br>*(1. Front Desk Scope & 3-Tier Architecture)*<br>**Nói liền sau Slide 1** | We model a 20-room Hanoi hotel in 3 tiers: 11 offline HTML pages, a Node.js Express backend without an ORM, and 8 normalized SQL Server tables. | Hệ thống mô phỏng khách sạn 20 phòng theo 3 tầng: 11 trang HTML chạy offline, Backend Node.js không ORM và 8 bảng SQL Server chuẩn hóa. | Trỏ 3 thẻ cột trái.<br>**Chuyển:** *"Next, Dang will present Slide 3."* |
-| **Slide 5**<br>*(4. Dashboard & 4-Floor Room Management)*<br>**Nói sau Slide 4 của Bách** | In Part 1, I built login security, Dashboard, and the 4-floor room map showing live CheckedIn guests. My queries Q08, Q03, and Q11 analyze floors and room bookings. | Ở Phần 1, em làm đăng nhập, Dashboard và sơ đồ 4 tầng hiện khách đang ở. Ba câu Q08, Q03, Q11 thống kê tầng và lượt đặt phòng. | Chỉ biểu đồ trái và sơ đồ 4 tầng phải.<br>**Chuyển:** *"Next, Dang will cover Slide 6."* |
-| **Slide 9**<br>*(8. User Management & 4 Operational Upgrades)*<br>**Nói sau Slide 8 của Bách** | On the Users screen, locking an account logs that staff member out immediately. We also added capacity triggers, customer chips, and HTTP 409 room-status guards. | Trên trang Nhân viên, khóa tài khoản sẽ đá phiên ra ngay. Nhóm cũng bổ sung Trigger sức chứa, chip lọc khách và chặn lỗi 409. | Chỉ ảnh `/users.html` trái và 4 thẻ phải.<br>**Chuyển:** *"Next, Dang will share Slide 10."* |
+| **Slide 1**<br>*(Cover: Hoan Kiem Heritage Hotel)*<br>**Mở đầu** | Good morning, teachers. We are Group 2. Today we present our hotel system for Hoan Kiem Heritage Hotel. | Chào quý thầy cô. Nhóm em là Nhóm 2. Hôm nay nhóm trình bày hệ thống quản lý Khách sạn Hoàn Kiếm Heritage. | Trỏ tên 2 GVHD và khung `20 Rooms · 500.905M VND`.<br>**Chuyển:** *"Let's move to Slide 2."* |
+| **Slide 2**<br>*(1. Front Desk Scope & 3-Tier Architecture)*<br>**Nói liền sau Slide 1** | Our 20-room hotel uses 3 layers: 11 offline web pages, a Node.js backend, and 8 SQL Server tables. | Khách sạn 20 phòng dùng 3 tầng: 11 trang web chạy offline, backend Node.js và 8 bảng SQL Server. | Trỏ 3 thẻ cột trái.<br>**Chuyển:** *"Now Dang will present Slide 3."* |
+| **Slide 5**<br>*(4. Dashboard & 4-Floor Room Management)*<br>**Nói sau Slide 4 của Bách** | In Part 1, I built login, Dashboard, and the 4-floor room map. Queries Q08, Q03, and Q11 check rooms. | Ở Phần 1, em làm đăng nhập, Dashboard và sơ đồ phòng 4 tầng. Ba câu Q08, Q03, Q11 thống kê phòng. | Chỉ biểu đồ trái và sơ đồ 4 tầng phải.<br>**Chuyển:** *"Next, Dang will present Slide 6."* |
+| **Slide 9**<br>*(8. User Management & 4 Operational Upgrades)*<br>**Nói sau Slide 8 của Bách** | On the Users page, locking an account logs staff out right away. We also added guest limits and error checks. | Trên trang Nhân viên, khóa tài khoản sẽ đăng xuất nhân viên ngay. Nhóm cũng thêm giới hạn khách và kiểm tra lỗi. | Chỉ ảnh `/users.html` trái và 4 thẻ phải.<br>**Chuyển:** *"Next, Dang will show Slide 10."* |
 
 ---
 

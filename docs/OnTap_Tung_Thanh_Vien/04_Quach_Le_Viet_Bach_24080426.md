@@ -21,13 +21,13 @@ Vai trò: Thành viên Phần 4 (`docs/g2_erd.png`, `02_views_reports.sql`, `Q04
 
 ## 2. Nội dung thuyết trình Slide của bạn (Dạng BẢNG Song ngữ Anh - Việt)
 
-Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gian đọc gọn khoảng 43 giây).
+Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gian đọc gọn khoảng 30 giây).
 
-| Slide | Tiếng Anh (Đọc to, ~14s/slide) | Nghĩa tiếng Việt | Chỉ tay & Chuyển mic (EN) |
+| Slide | Tiếng Anh (Đọc to, ~10s/slide) | Nghĩa tiếng Việt | Chỉ tay & Chuyển mic (EN) |
 | :--- | :--- | :--- | :--- |
-| **Slide 4**<br>*(3. 8-Table ERD)*<br>**Nói sau Slide 3 của Đăng** | This 8-table ERD has 59 columns and 7 foreign keys. Bookings sits at the center, linking Users, Customers, BookingRooms, and BookingServices, matching SQL Server 100%. | Sơ đồ ERD gồm 8 bảng, 59 cột và 7 khóa ngoại. Bảng `Bookings` ở trung tâm nối `Users`, `Customers`, `BookingRooms` và `BookingServices`, khớp SQL Server 100%. | Chỉ bảng `Bookings` giữa hình `g2_erd.png`.<br>**Chuyển:** *"Back to Minh for Slide 5."* |
-| **Slide 8**<br>*(7. Dual CTE Revenue Reports & .bak Backup)*<br>**Nói sau Slide 7 của Tiến Anh** | In Part 4, vw_RevenueSummary splits RoomAgg and ServiceAgg into two CTEs so 37 valid bookings total exactly 500.905 million VND. We also support UTF-8 BOM CSV and safe master-DB restore. | Ở Phần 4, `vw_RevenueSummary` tách 2 CTE `RoomAgg` và `ServiceAgg` nên 37 đơn hợp lệ khớp `500,905` triệu. Nhóm hỗ trợ xuất CSV BOM và khôi phục an toàn qua `master`. | Chỉ biểu đồ `/reports.html` trái và `/backup.html` phải.<br>**Chuyển:** *"Next, Minh will cover Slide 9."* |
-| **Slide 12**<br>*(11. Automated Testing - npm test)*<br>**Nói sau Slide 11 của Tiến Anh** | Running npm test executes 16 automated test groups on live SQL Server. All 16 pass 100%, verifying syntax, revenue reconciliation, triggers, 403 RBAC blocks, and Backup/Restore. | Lệnh `npm test` chạy 16 nhóm kiểm thử trên SQL Server thật. Cả 16 nhóm đạt 100%, kiểm tra cú pháp, đối soát doanh thu, Trigger, chặn 403 và Backup/Restore. | Chỉ thanh xanh `16 / 16` phía trên và 4 dòng bảng.<br>**Chuyển:** *"Next, Dang will present Slide 13."* |
+| **Slide 4**<br>*(3. 8-Table ERD)*<br>**Nói sau Slide 3 của Đăng** | This ERD shows 8 tables and 7 foreign keys. The Bookings table sits in the center and links everything. | Sơ đồ ERD có 8 bảng và 7 khóa ngoại. Bảng Bookings ở trung tâm nối với toàn bộ hệ thống. | Chỉ bảng `Bookings` giữa hình `g2_erd.png`.<br>**Chuyển:** *"Back to Minh for Slide 5."* |
+| **Slide 8**<br>*(7. Dual CTE Revenue Reports & .bak Backup)*<br>**Nói sau Slide 7 của Tiến Anh** | In Part 4, two CTEs compute 500.9 million VND without double counting. We also export CSV and back up data. | Ở Phần 4, 2 CTE tính ra 500,9 triệu đồng không bị cộng lặp. Hệ thống cũng xuất CSV và sao lưu dữ liệu. | Chỉ biểu đồ `/reports.html` trái và `/backup.html` phải.<br>**Chuyển:** *"Next, Minh will cover Slide 9."* |
+| **Slide 12**<br>*(11. Automated Testing - npm test)*<br>**Nói sau Slide 11 của Tiến Anh** | We run 16 automated tests on live SQL Server. All 16 pass, checking revenue, triggers, user roles, and backup. | Nhóm chạy 16 bài test tự động trên SQL Server thật. Cả 16 bài đạt, kiểm tra doanh thu, Trigger, phân quyền và sao lưu. | Chỉ thanh xanh `16 / 16` phía trên và 4 dòng bảng.<br>**Chuyển:** *"Next, Dang will present Slide 13."* |
 
 ---
 
