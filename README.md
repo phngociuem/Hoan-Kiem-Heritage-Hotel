@@ -32,10 +32,10 @@ HoanKiemHeritageHotel/
 │   ├── 04_queries_tienanh.sql          # Truy vấn phần Tiến Anh (Q01, Q06, Q07)
 │   └── 04_queries_bach.sql             # Truy vấn phần Bách (Q04, Q05, Q09)
 ├── docs/
-│   ├── ERD.png                                   # Sơ đồ ERD 8 bảng
-│   ├── Tu_Dien_Du_Lieu.docx                      # Từ điển dữ liệu chi tiết (8 bảng, 59 cột)
-│   ├── Bao_Cao_Do_An_Hoan_Kiem_Heritage_VI.docx  # Báo cáo đồ án cuối kỳ tiếng Việt
-│   ├── Slide_Thuyet_Trinh_Hoan_Kiem_Heritage.pptx # Slide thuyết trình bảo vệ (14 trang, kèm bản .pdf)
+│   ├── g2_erd.png                                # Sơ đồ ERD 8 bảng (59 cột)
+│   ├── g2_data_dictionary.docx                   # Từ điển dữ liệu chi tiết bằng tiếng Anh (8 bảng, 59 cột)
+│   ├── g2_report.docx                            # Báo cáo đồ án cuối kỳ bằng tiếng Anh (21 trang)
+│   ├── g2_slide.pptx                             # Slide thuyết trình tiếng Anh (14 trang, kèm g2_slide.pdf)
 │   ├── Tom_Tat_Nang_Cap_Nhom.md                  # Tóm tắt nâng cấp 9 cột, Trigger, View và tính năng Web theo 4 phần
 │   ├── Kich_Ban_Demo_Va_Van_Dap.md               # Kịch bản demo 10 phút, 13 câu hỏi vấn đáp và bảng tóm tắt 9 cột mở rộng
 │   ├── Huong_Dan_On_Tap_SQL_4_Thanh_Vien.md      # Hướng dẫn ôn tập file SQL, lệnh T-SQL và 12 câu truy vấn cho từng thành viên
@@ -162,4 +162,4 @@ Sau khi khởi tạo 4 file trên, có thể chạy kiểm thử các câu truy 
 - 4 Triggers (Set-Based): `trg_BookingRooms_CheckOverlap`, `trg_BookingItems_UpdateTotal`, `trg_BookingItems_UpdateTotal_Services`, `trg_Bookings_UpdateDatesOrStatus`.
 - 12 câu truy vấn SQL (`Q01` đến `Q12`): phân bố đều trong `database/04_queries_*.sql`.
 - Bộ kiểm thử tự động `tests/run-tests.js` (`16/16` nhóm đạt chuẩn): kiểm tra cú pháp JS/HTML, cấu trúc CSDL sống, đối chiếu doanh thu 4 nguồn (`500,905,000 VNĐ` trên 37 đơn hợp lệ), ràng buộc CHECK/Trigger, phân quyền RBAC (`admin` và `letan1`..`letan4`), xoay vòng phiên `session.regenerate`, chặn `409` đổi trạng thái phòng đang lưu trú hoặc hạ `MaxGuests` vượt đơn hiện tại, SQLi, UTF-8 BOM CSV, luồng Walk-in và vòng lặp Backup/Restore.
-- Tài liệu nộp bài và bảo vệ: `docs/Bao_Cao_Do_An_Hoan_Kiem_Heritage_VI.docx`, `docs/Slide_Thuyet_Trinh_Hoan_Kiem_Heritage.pptx` (và `.pdf`), `docs/Tu_Dien_Du_Lieu.docx`, `docs/ERD.png`, `docs/Kich_Ban_Demo_Va_Van_Dap.md`, `docs/Tom_Tat_Nang_Cap_Nhom.md`, `docs/Huong_Dan_On_Tap_SQL_4_Thanh_Vien.md`, thư mục `docs/OnTap_Tung_Thanh_Vien/` (4 file riêng cho từng thành viên).
+- Tài liệu nộp bài và bảo vệ: `docs/g2_report.docx`, `docs/g2_data_dictionary.docx`, `docs/g2_slide.pptx` (và `docs/g2_slide.pdf`), `docs/g2_erd.png`, `docs/Kich_Ban_Demo_Va_Van_Dap.md`, `docs/Tom_Tat_Nang_Cap_Nhom.md`, `docs/Huong_Dan_On_Tap_SQL_4_Thanh_Vien.md`, thư mục `docs/OnTap_Tung_Thanh_Vien/` (4 file riêng cho từng thành viên).

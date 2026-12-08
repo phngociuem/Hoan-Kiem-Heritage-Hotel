@@ -1,56 +1,67 @@
-# Kịch bản Demo 10 phút và Bộ câu hỏi Vấn đáp
+# Kịch bản Bảo vệ 10 phút (Slide + Demo) và Bộ câu hỏi Vấn đáp
 
-Kịch bản trình bày trực tiếp hệ thống Quản lý Quầy Lễ tân Khách sạn Hoàn Kiếm Heritage và đối chiếu với báo cáo Word/Slide. Dữ liệu khách hàng, đặt phòng và giao dịch mẫu đều là dữ liệu mô phỏng học thuật.
+Kịch bản trình bày trọn vẹn 10 phút gồm **4 phút thuyết trình 14 Slide tiếng Anh** (`docs/g2_slide.pptx` / `docs/g2_slide.pdf`) và **6 phút Demo trực tiếp trên Chrome** kết nối SQL Server thật, đối chiếu trực tiếp với báo cáo tiếng Anh `docs/g2_report.docx` và từ điển `docs/g2_data_dictionary.docx`. Toàn bộ hồ sơ khách hàng, đơn đặt phòng và giao dịch mẫu đều là dữ liệu mô phỏng học thuật.
 
-## 1. Kịch bản Demo trực tiếp (10 phút, 4 thành viên)
+## 1. Lộ trình 10 phút Bảo vệ (0:00 - 10:00)
 
 ### Chuẩn bị trước giờ bảo vệ (2 phút)
 1. Bật SQL Server Service (Windows `MSSQLSERVER` hoặc `SQLEXPRESS`, hoặc macOS Docker container).
 2. Bấm đúp `reset-db.bat` (hoặc chạy `npm.cmd run db:init`) để đưa CSDL về trạng thái sạch ban đầu, rồi chạy `npm.cmd test` kiểm tra nhanh (`16/16` nhóm PASS).
 3. Bấm đúp `start.bat` (hoặc chạy `npm.cmd run dev`) để mở giao diện tại `http://localhost:3000`.
+4. Mở sẵn file `docs/g2_slide.pdf` (hoặc `docs/g2_slide.pptx`) toàn màn hình cạnh cửa sổ Chrome `http://localhost:3000`.
 
-### Phân công trình bày
+### Giai đoạn 1 (Phút 0:00 - 4:00): Thuyết trình 14 Slide tiếng Anh
 
-#### Phút 0:00 - 2:30: Nguyễn Ngọc Minh (Phần 1: Kiến trúc, Phân quyền, Phòng & Dashboard)
-1. Mở `/login.html`: giải thích kiến trúc 8 bảng 3NF trên SQL Server, cơ chế đăng nhập `bcryptjs` + `session.regenerate` (không dùng ORM) và bộ thư viện Bootstrap/Chart.js chạy offline hoàn toàn trong `public/vendor/`.
-2. Bấm điền nhanh tài khoản `admin` / `Admin@123`, đăng nhập vào `/dashboard.html`:
-   - Giới thiệu Sơ đồ phòng 4 tầng (Tầng 1 đến Tầng 4) hiển thị 4 màu trạng thái (`Available`, `Occupied`, `Cleaning`, `Maintenance`). Trên ô phòng `Occupied` hiển thị tên khách, mã đơn, ngày trả và 2 nút thao tác nhanh (`Đơn / DV`, `Hóa đơn`).
-   - Giới thiệu danh sách đơn cần xử lý trong ngày (gắn nhãn `Nhận hôm nay`, `Trả hôm nay`) và biểu đồ doanh thu 6 tháng gần nhất.
-3. Vào `/rooms.html`:
-   - Chuyển đổi qua lại giữa Sơ đồ tầng và Dạng bảng.
-   - Mở modal Hạng phòng, chỉ rõ hai cột thực tế `AreaSqm` (m²) và `BedSummary` (cấu hình giường).
-4. Vào `/users.html` (chỉ Admin thấy trên menu):
-   - Tạo nhanh 1 tài khoản thử nghiệm hoặc giới thiệu chức năng khóa/mở khóa (`IsActive`) và modal Đổi mật khẩu ở góc dưới Sidebar. Có thể đăng nhập thử tài khoản `Staff` (`letan1`..`letan4` / `Staff@123`) để chứng minh các trang `/reports.html`, `/users.html`, `/backup.html` bị ẩn khỏi menu và chặn truy cập.
+Bấm chuyển slide đều tay (~15 đến 20 giây/slide) và đọc câu nối tiếng Anh để người tiếp theo vào nhịp ngay:
 
-#### Phút 2:30 - 5:00: Ngô Hải Đăng (Phần 2: Khách hàng quốc tế & Dịch vụ)
+| Slide | Tiêu đề Slide tiếng Anh (`g2_slide.pptx`) | Người nói | Thời lượng | Câu nối chuyển mic bằng tiếng Anh |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Cover: Front Desk Booking, Stay & Billing Management | Minh | 15s | *(Mở đầu chào Hội đồng)* -> *Now let's move to our architecture on Slide 2.* |
+| 2 | 1. Front Desk Scope & 3-Tier Architecture | Minh | 20s | *Next, Dang will present our 3NF normalization on Slide 3.* |
+| 3 | 2. 3NF Normalization (8 Tables, 59 Columns) | Đăng | 20s | *Now Bach will walk through our 8-table ERD on Slide 4.* |
+| 4 | 3. 8-Table ERD (`docs/g2_erd.png`) | Bách | 20s | *Back to Minh for Part 1: Dashboard and Rooms on Slide 5.* |
+| 5 | 4. Dashboard & 4-Floor Room Management | Minh | 20s | *Next, Dang will cover Customers and Services on Slide 6.* |
+| 6 | 5. Domestic/International Customers & Services | Đăng | 20s | *Now Tien Anh will explain Part 3 bookings and triggers on Slide 7.* |
+| 7 | 6. Master-Detail Bookings & 4 Triggers | Tiến Anh | 20s | *Next, Bach will show Part 4 revenue reports and backup on Slide 8.* |
+| 8 | 7. Dual CTE Revenue Reports & .bak Backup | Bách | 20s | *Minh will now summarize user security and upgrades on Slide 9.* |
+| 9 | 8. User Management & 4 Operational Upgrades | Minh | 15s | *Next, Dang will share our Tab 3 Insights on Slide 10.* |
+| 10 | 9. Business Insights Tab 3 (37 Valid 2026 Bookings) | Đăng | 15s | *Now Tien Anh will outline our A4 VietQR invoice and demo steps.* |
+| 11 | 10. A4 VietQR Invoice & 5-Step Live Demo | Tiến Anh | 15s | *Next, Bach will show our automated test suite results on Slide 12.* |
+| 12 | 11. Automated Testing (`npm test`) | Bách | 15s | *Dang will summarize team contributions and extensions on Slide 13.* |
+| 13 | 12. 25% × 4 Contributions & 4 Future Tables | Đăng | 15s | *Finally, Tien Anh will wrap up our slides before we switch to live demo.* |
+| 14 | Thank You for Listening / Ready for Live Demo & Q&A | Tiến Anh | 10s | *Now we switch to Google Chrome. Minh will start Step 1 of our live demo.* |
+
+### Giai đoạn 2 (Phút 4:00 - 10:00): Demo trực tiếp 6 phút (4 người x 1,5 phút)
+
+#### Phút 4:00 - 5:30: Nguyễn Ngọc Minh (Phần 1: Kiến trúc, Phân quyền, Phòng & Dashboard)
+1. Mở `/login.html`: giải thích ngắn kiến trúc 8 bảng 3NF, T-SQL thuần qua `mssql` (không dùng ORM), `bcryptjs` + `session.regenerate` và bộ thư viện Bootstrap/Chart.js đóng gói offline trong `public/vendor/`.
+2. Bấm điền nhanh `admin` / `Admin@123`, vào `/dashboard.html`: chỉ sơ đồ phòng 4 tầng (`Available`, `Occupied` hiện tên khách + nút `Đơn / DV`, `Hóa đơn`), đơn `Nhận hôm nay`/`Trả hôm nay` và biểu đồ 6 tháng.
+3. Vào `/rooms.html`: chuyển qua lại **Sơ đồ tầng** và **Dạng bảng**, mở modal **Hạng phòng** chỉ rõ `AreaSqm` (m²) và `BedSummary`.
+4. Vào `/users.html` (chỉ Admin thấy trên menu): giới thiệu chức năng khóa tài khoản (`IsActive = 0` thu hồi phiên tức thì) và đăng nhập nhanh thử `letan1` / `Staff@123` để chứng minh `/reports.html`, `/users.html`, `/backup.html` bị ẩn và chặn `403`. *(Sau đó đăng nhập lại `admin` cho các bạn sau demo).*
+
+#### Phút 5:30 - 7:00: Ngô Hải Đăng (Phần 2: Khách hàng quốc tế & Dịch vụ)
 1. Mở `/customers.html`:
-   - Bấm 5 chip lọc phân khúc kèm số lượng (`Tất cả khách`, `Khách quốc tế`, `Khách Việt Nam`, `Khách thân thiết VIP`, `Chưa đặt phòng`), hoặc tìm từ khóa `Nhật` / `Hàn` để lọc khách du lịch quốc tế (`IdType = Passport`, `Nationality`).
-   - Mở Thêm khách hàng, đổi loại giấy tờ giữa `CCCD` (12 số), `CMND` (9 số) và `Passport` (6-15 ký tự) để minh họa nhãn và ràng buộc `CK_Customers_IdentityFormat` đồng bộ từ giao diện đến SQL Server.
-   - Bấm `Chi tiết` của một khách có nhiều đơn để xem huy hiệu `Khách thân thiết (VIP)`, tổng chi tiêu + tiền dịch vụ (tính từ `vw_CustomerServiceProfile` và bảng `Bookings`), lịch sử đặt phòng kèm số phòng, nguồn đặt, hình thức thanh toán và nút `+ Đặt phòng cho khách này`.
-2. Mở `/services.html`:
-   - Bấm các chip lọc nhóm dịch vụ (`Ăn uống`, `Vận chuyển`, `Giặt là`, `Spa & Thư giãn`, `Tour & Tiện ích`).
+   - Bấm qua 5 chip lọc phân khúc (`Tất cả khách` 25, `Khách quốc tế` 4, `Khách Việt Nam` 21, `Khách thân thiết VIP` 15, `Chưa đặt phòng` 3), hoặc gõ `Nhật` / `Passport` để lọc 4 khách quốc tế.
+   - Bấm **+ Thêm khách hàng**, đổi loại giấy tờ giữa `CCCD` (12 số), `CMND` (9 số) và `Passport` (6-15 ký tự) để minh họa nhãn và ràng buộc `CK_Customers_IdentityFormat` đồng bộ xuống SQL Server.
+   - Bấm **Chi tiết** của 1 khách VIP để xem tổng chi tiêu (tính từ `vw_CustomerServiceProfile`), lịch sử đặt kèm nguồn đặt, phương thức thanh toán và nút **+ Đặt phòng cho khách này**.
+2. Mở `/services.html`: bấm lọc theo 5 nhóm dịch vụ (`Ăn uống`, `Vận chuyển`, `Giặt là`, `Spa & Thư giãn`, `Tour & Tiện ích`) và nhắc quyền xem (`Staff`) vs sửa (`Admin`).
 
-#### Phút 5:00 - 7:30: Nguyễn Tiến Anh (Phần 3: Quy trình Đặt phòng, Walk-in & Housekeeping)
-1. Từ `/rooms.html` (hoặc `/dashboard.html`), bấm `+ Đặt phòng` ngay trên một ô phòng `Available` để chuyển sang `/booking-form.html?roomId=...` (tự điền phòng).
+#### Phút 7:00 - 8:30: Nguyễn Tiến Anh (Phần 3: Đặt phòng Master-Detail, Walk-in & Housekeeping)
+1. Từ `/rooms.html` (hoặc `/dashboard.html`), bấm **+ Đặt phòng** ngay trên một ô phòng `Available` để mở sẵn `/booking-form.html?roomId=...`.
 2. Trên `/booking-form.html`:
-   - Dùng ô tìm nhanh khách hàng hoặc bấm `+ Thêm khách mới` ngay trong form.
-   - Thử nhập `GuestCount` lớn hơn tổng `MaxGuests` của phòng đang chọn để thấy cảnh báo sức chứa (`Capacity`) và giải thích kiểm tra 3 tầng (Frontend, Backend `src/routes/bookings.js`, và SQL Server `trg_BookingRooms_CheckOverlap` + `trg_Bookings_UpdateDatesOrStatus`).
-   - Chọn nguồn `BookingSource` (`WalkIn` / `OTA`), bấm chip gắn nhanh yêu cầu đặc biệt, chọn thêm 1 dịch vụ và bấm `Lưu & Check-in ngay`.
-   - Giải thích giao dịch (`sql.Transaction`) chèn `Bookings`, `BookingRooms` (đóng băng `PricePerNight`), `BookingServices` (đóng băng `UnitPrice`), gán `CheckedInAt`, đổi phòng sang `Occupied` và Trigger tự tính `TotalAmount`.
-3. Sang `/bookings.html`:
-   - Bấm `Check-out` trên đơn `CheckedIn`, chọn hình thức thanh toán (`Cash` / `Transfer` / `Card`).
-   - Mở lại `/rooms.html` chứng minh phòng vừa Check-out đã tự động chuyển sang `Cleaning` (Đang dọn), sau đó bấm `Đã dọn xong` (hoặc `Đã dọn` ở Dạng bảng) để trả phòng về `Available`.
+   - Dùng ô tìm nhanh khách hàng hoặc bấm **+ Thêm khách mới** ngay trong form.
+   - Nhập `GuestCount` lớn hơn tổng `MaxGuests` của phòng đang chọn để thấy cảnh báo sức chứa 3 tầng (Frontend, Backend `src/routes/bookings.js`, Trigger SQL Server).
+   - Chọn `BookingSource` (`WalkIn`), thêm 1 dịch vụ và bấm **Lưu & Check-in ngay** (giải thích `sql.Transaction`, `CheckedInAt`, phòng sang `Occupied` và Trigger tự tính `TotalAmount`).
+3. Sang `/bookings.html`: bấm **Check-out** trên đơn vừa nhận, chọn phương thức `Transfer`, rồi mở lại `/rooms.html` chứng minh phòng tự chuyển sang `Cleaning`, bấm **Đã dọn xong** trả về `Available`.
 
-#### Phút 7:30 - 10:00: Quách Lê Việt Bách (Phần 4: Báo cáo, Hóa đơn VietQR, Sao lưu & Test)
+#### Phút 8:30 - 10:00: Quách Lê Việt Bách (Phần 4: Báo cáo CTE, Hóa đơn VietQR, Backup & Test)
 1. Mở `/reports.html`:
-   - Chọn khoảng ngày và nhóm theo tháng để xem biểu đồ Chart.js, bảng doanh thu, Top phòng/khách hàng hiệu quả.
-   - Mở Tab `3. Kênh đặt, Thanh toán & Dịch vụ` (`GET /api/reports/insights`) để xem phân tích kênh đặt (`WalkIn`, `Phone`, `Website`, `OTA`), phương thức thanh toán, thị trường nội địa/quốc tế và Top dịch vụ bán chạy, rồi bấm `Xuất CSV` (có UTF-8 BOM nên mở Excel không lỗi font tiếng Việt).
+   - Xem biểu đồ Chart.js (`beginAtZero: true`) và tổng `500.905.000 VNĐ` trên 37 đơn hợp lệ, bảng Top N.
+   - Mở Tab `3. Kênh đặt, Thanh toán & Dịch vụ` (`GET /api/reports/insights`) rồi bấm **Xuất CSV** (có UTF-8 BOM nên mở Excel không lỗi font).
 2. Mở `/invoice.html`:
-   - Mở trước một đơn chưa thanh toán (`CheckedIn` hoặc `Confirmed`, trước khi Check-out) để chỉ rõ khối VietQR động tự điền số tiền và mã đơn, cùng đầy đủ thông tin mới (`IdType`, `Nationality`, `GuestCount`, `BookingSource`, `AreaSqm`, `BedSummary`, `CheckedInAt`).
-   - Mở tiếp một đơn đã Check-out (`Paid`) để chứng minh mã VietQR tự động ẩn và chuyển sang khối xác nhận `Đã thanh toán` kèm `CheckedOutAt`, `PaymentMethod` (thông tin đối soát chuyển khoản hoặc thanh toán tại quầy). Bấm `In / Lưu PDF` xem preview trang A4.
-3. Mở `/backup.html`:
-   - Tạo nhanh 1 bản `.bak` (`BACKUP DATABASE`), giải thích cơ chế `SINGLE_USER WITH ROLLBACK IMMEDIATE` + `resetPool()` khi phục hồi.
-4. Chuyển sang terminal chạy `npm.cmd test` (hoặc trình bày kết quả vừa chạy) cho thấy `16/16` nhóm kiểm thử SQL, API, RBAC và Backup/Restore đều PASS.
+   - Mở đơn chưa thanh toán `HK2026-0040` (`19.800.000 VNĐ`) để chỉ mã VietQR động tự sinh theo số tiền và mã đơn.
+   - Mở đơn đã thanh toán `HK2026-0035` để cho thấy mã QR tự ẩn, hiện nhãn `Đã thanh toán` kèm `CheckedOutAt` và `PaymentMethod`, rồi bấm **In / Lưu PDF**.
+3. Mở `/backup.html`: tạo nhanh 1 bản `.bak`, giải thích cơ chế `master` + `SINGLE_USER` + `resetPool()`; chuyển sang terminal chỉ kết quả `npm.cmd test` đạt `16/16` nhóm PASS.
 
 ## 2. Bộ 13 câu hỏi vấn đáp và gợi ý trả lời
 

@@ -7,9 +7,9 @@ Mỗi người làm trên nhánh riêng và chỉ tạo hoặc sửa đúng các
 | Thành viên (MSSV) | Nhánh Git | File SQL | File Backend (`src/`) | File Frontend (`public/`) và tài liệu |
 | :--- | :--- | :--- | :--- | :--- |
 | Nguyễn Ngọc Minh (`24080439`) | `feature/minh-auth-rooms` | `database/01_part1_master_rooms.sql`, `database/04_queries_minh.sql` | `src/app.js`, `src/config/db.js`, `src/middleware/auth.js`, `src/routes/auth.js`, `src/routes/users.js`, `src/routes/rooms.js`, `scripts/init-db.js`, `tests/run-tests.js` | `public/login.html`, `public/dashboard.html`, `public/rooms.html`, `public/users.html`, `public/js/layout.js`, `public/css/style.css`, `README.md`, `CONTRIBUTING.md` |
-| Ngô Hải Đăng (`24080381`) | `feature/dang-cust-svc` | `database/01_part2_customers_services.sql`, `database/04_queries_dang.sql` | `src/routes/customers.js`, `src/routes/services.js` | `public/customers.html`, `public/services.html`, `docs/Tu_Dien_Du_Lieu.docx` |
+| Ngô Hải Đăng (`24080381`) | `feature/dang-cust-svc` | `database/01_part2_customers_services.sql`, `database/04_queries_dang.sql` | `src/routes/customers.js`, `src/routes/services.js` | `public/customers.html`, `public/services.html`, `docs/g2_data_dictionary.docx`, `docs/g2_report.docx`, `docs/g2_slide.pptx` |
 | Nguyễn Tiến Anh (`24080377`) | `feature/tienanh-booking` | `database/01_part3_bookings.sql`, `database/04_queries_tienanh.sql` | `src/routes/bookings.js`, `src/routes/search.js` | `public/booking-form.html`, `public/bookings.html` |
-| Quách Lê Việt Bách (`24080426`) | `feature/bach-report` | `database/02_views_reports.sql`, `database/04_queries_bach.sql` | `src/routes/reports.js`, `src/routes/backup.js` | `public/reports.html`, `public/invoice.html`, `public/backup.html`, `docs/ERD.png` |
+| Quách Lê Việt Bách (`24080426`) | `feature/bach-report` | `database/02_views_reports.sql`, `database/04_queries_bach.sql` | `src/routes/reports.js`, `src/routes/backup.js` | `public/reports.html`, `public/invoice.html`, `public/backup.html`, `docs/g2_erd.png` |
 
 Quy định về 2 file dùng chung (`src/app.js` và `public/js/layout.js`):
 - Không tự ý sửa trực tiếp 2 file này trên nhánh riêng để tránh 4 người sửa trùng 1 chỗ.
