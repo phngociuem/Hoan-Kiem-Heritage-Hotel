@@ -33,38 +33,36 @@ Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gia
 
 ## 3. Nền tảng vỡ lòng cho người mới tinh (Ai cũng phải thuộc)
 
-### 6 quy tắc nhập môn nhớ trong 1 câu
-1. **Chuẩn 3NF là gì:** Mỗi bảng tách riêng 1 chủ thể để không lặp thông tin; trong báo cáo luôn lấy giá lịch sử đã chốt ở bảng chi tiết.
-2. **Quan hệ `1-N` vs `N-N`:** `1-N` nối trực tiếp khóa ngoại; `N-N` tách qua bảng trung gian (`BookingRooms`, `BookingServices`).
-3. **`View` vs `Stored Procedure` vs `Trigger`:** `View` (`vw_RevenueSummary`) là bảng ảo cộng sẵn doanh thu; `Stored Procedure` (`sp_GetRevenueReport`) là thủ tục nhận tham số ngày/kỳ để lọc báo cáo; `Trigger` tự kiểm tra ngầm lúc ghi đơn.
-4. **Chống SQL Injection ở Backend:** Mọi tham số ngày (`@FromDate`, `@ToDate`), kỳ (`@PeriodType`) và mã hóa đơn đều bind qua `.input(...)`; còn phần sort dùng danh sách trắng cố định.
-5. **Thứ tự chạy 4 file SQL (`1 -> 2 -> 3 -> 4`):** File `02_views_reports.sql` phải chạy cuối cùng (bước 4) vì nó đọc dữ liệu từ tất cả các bảng đã tạo ở 3 file đầu.
-6. **Vì sao giữ 8 bảng mà không tách thêm `Payments` / `HousekeepingLogs`:** Ở quy mô 20 phòng thanh toán 1 lần khi Check-out, gắn `PaymentMethod` trên `Bookings` tránh làm phức tạp các View báo cáo; khi nào cần đặt cọc nhiều lần mới tách thêm bảng `Payments`.
+### 6 ý vỡ lòng (nhớ trong 1 dòng)
+1. **Chuẩn 3NF:** Mỗi bảng chỉ lưu 1 chủ đề riêng để không lặp thông tin; báo cáo luôn lấy giá chốt ở bảng chi tiết (`PricePerNight`, `UnitPrice`).
+2. **`1-N` vs `N-N`:** `1-N` nối trực tiếp bằng 1 cột mã; `N-N` phải thêm bảng giữa (`BookingRooms`, `BookingServices`).
+3. **`View` / `SP` / `Trigger`:** `View` (`vw_RevenueSummary`) là bảng ảo tính sẵn doanh thu; `SP` (`sp_GetRevenueReport`) là hàm lọc báo cáo theo ngày; `Trigger` tự chặn lỗi ngầm khi ghi đơn.
+4. **Chống SQL Injection:** Mọi tham số ngày, kỳ và mã hóa đơn đều truyền qua `.input(...)`; phần sắp xếp dùng danh sách cố định.
+5. **Thứ tự 4 file SQL (`1 -> 2 -> 3 -> 4`):** File `02_views_reports.sql` phải chạy cuối (bước 4) vì nó đọc dữ liệu từ 3 file bảng ở trên.
+6. **Vì sao giữ 8 bảng:** Khách sạn 20 phòng thu tiền 1 lần khi Check-out nên lưu luôn trên `Bookings` cho gọn; khi nào có đặt cọc nhiều đợt mới thêm bảng `Payments`.
 
 ### Từ điển 12 từ tiếng Anh hay gặp khi bảo vệ
 
 | Thuật ngữ | Nghĩa dễ hiểu | Thuật ngữ | Nghĩa dễ hiểu |
 | :--- | :--- | :--- | :--- |
-| **ERD** | Sơ đồ vẽ các bảng và đường nối khóa ngoại | **Cartesian Fan-out** | Lỗi nhân chéo `M × N` dòng khi join 2 bảng con |
-| **Dual CTE (`WITH`)** | Tách 2 bảng tạm gom riêng rồi mới ghép lại | **UTF-8 BOM (`\uFEFF`)** | Ký tự đầu file CSV giúp Excel mở đúng tiếng Việt |
-| **EXISTS** | Kiểm tra "có tồn tại ít nhất 1 dòng" không nhân dòng | **SINGLE_USER** | Đá các kết nối cũ ra để khôi phục DB an toàn |
-| **Reconciliation** | Đối soát số liệu từ nhiều nguồn phải khớp nhau 100% | **resetPool()** | Tạo lại nhóm kết nối mới sau khi Restore SQL Server |
-| **Path Traversal** | Chiêu gửi `../` vào tên file để đọc trộm thư mục | **beginAtZero** | Bắt trục tung biểu đồ xuất phát từ `0` để không bóp méo |
-| **Group By / Having** | Gom nhóm rồi lọc trên kết quả tổng hợp (`SUM`/`COUNT`) | **RBAC (`403`)** | Chặn nhân viên `Staff` xem báo cáo tổng hay Backup |
+| **ERD** | Sơ đồ vẽ các bảng và đường nối khóa ngoại | **Row Multiplication** | Lỗi nhân dòng khi nối thẳng 2 bảng con cùng lúc |
+| **Dual CTE (`WITH`)** | Tách 2 bảng tạm gom riêng rồi mới ghép lại | **UTF-8 BOM (`\uFEFF`)** | Ký tự đầu file CSV để Excel mở đúng tiếng Việt |
+| **EXISTS** | Kiểm tra "có ít nhất 1 dòng" mà không nhân dòng | **SINGLE_USER** | Tạm ngắt các kết nối cũ để khôi phục DB an toàn |
+| **Reconciliation** | Đối soát số liệu nhiều nguồn phải bằng nhau 100% | **resetPool()** | Tạo lại kết nối mới cho web sau khi Restore DB |
+| **Path Traversal** | Gửi `../` vào tên file để đọc trộm thư mục khác | **beginAtZero** | Bắt trục dọc biểu đồ từ `0` để không méo tỷ lệ |
+| **Group By / Having** | Gom nhóm rồi lọc trên kết quả đã cộng (`SUM`/`COUNT`) | **RBAC (`403`)** | Chặn nhân viên `Staff` xem báo cáo tổng hay Backup |
 
 ---
 
-## 4. Kiến thức chuyên sâu Phần 4 của Bách
+## 4. Phần Bách làm (Nhớ gọn 3 ý)
 
-- **View `vw_RevenueSummary` & Thủ tục `sp_GetRevenueReport` (`database/02_views_reports.sql`):**
-  - **Bẫy nhân dòng (`M × N`):** Nếu nối thẳng `Bookings` với 2 phòng và 3 dịch vụ, 1 đơn bị biến thành `6` dòng, làm `SUM(TotalAmount)` bị nhân lên 6 lần.
-  - **Cách giải Dual CTE:** CTE `RoomAgg` gom tổng phòng theo `BookingID`; CTE `ServiceAgg` gom tổng dịch vụ theo `BookingID`; rồi `LEFT JOIN` cả hai vào `Bookings` kèm `WHERE b.Status <> N'Cancelled'`.
-  - Khi `sp_GetRevenueReport` lọc theo `@RoomTypeID`, dùng **`EXISTS`** (không `JOIN` thẳng `BookingRooms`) để không nhân dòng kết quả.
-- **View `vw_BookingInvoiceDetail` & Hóa đơn A4 VietQR (`/invoice.html`):**
-  - Liệt kê tường minh 25 cột (bỏ qua `PasswordHash` của nhân viên). Đơn `Unpaid` như `HK2026-0040` tự sinh mã QR Vietcombank đúng số tiền; đơn `Paid` ẩn mã QR và hiện nhãn `Đã thanh toán` kèm `PaymentMethod`, `CheckedOutAt`.
-- **Xuất CSV (`reports.js`) & Backup/Restore (`backup.js`, `db.js`):**
-  - File CSV chèn `\uFEFF` (UTF-8 BOM) ở đầu và thêm dấu nháy tránh công thức Excel (`=`, `+`, `-`, `@`).
-  - Restore kiểm tra tên file khớp `^[a-zA-Z0-9_-]+\.bak$` (chặn `../` trả `400`), mở pool tới `master`, chuyển `SINGLE_USER WITH ROLLBACK IMMEDIATE` -> `RESTORE WITH REPLACE` -> `MULTI_USER` (đặt trong `try/finally`), và cuối cùng gọi `await resetPool()`.
+- **Báo cáo không cộng đúp (`vw_RevenueSummary`, `sp_GetRevenueReport`):**
+  - Nếu nối thẳng `Bookings` với 2 phòng và 3 dịch vụ sẽ đẻ ra `2 × 3 = 6` dòng, làm cộng tiền bị gấp mấy lần.
+  - Giải pháp: tách 2 bảng tạm (`Dual CTE`) `RoomAgg` (tiền phòng) và `ServiceAgg` (tiền dịch vụ), rồi mới ghép vào `Bookings` và bỏ 3 đơn hủy `Cancelled` -> khớp `500.905.000 VNĐ` trên `37` đơn. Khi lọc theo hạng phòng, dùng `EXISTS` để không nhân dòng.
+- **Hóa đơn A4 & VietQR (`vw_BookingInvoiceDetail`, `/invoice.html`):** View chỉ chọn 25 cột cần in (không lộ `PasswordHash`). Đơn chưa trả tiền (`HK2026-0040`) tự tạo mã VietQR đúng số tiền; đơn đã trả (`HK2026-0035`) ẩn QR và hiện nhãn `Đã thanh toán`.
+- **Xuất CSV & Sao lưu/Khôi phục (`reports.js`, `backup.js`, `db.js`):**
+  - Xuất CSV thêm ký tự `\uFEFF` (UTF-8 BOM) ở đầu để Excel mở đúng dấu tiếng Việt, đồng thời chặn ký tự công thức (`=`, `+`, `-`, `@`).
+  - Khôi phục `.bak` kiểm tra tên file bằng Regex (chặn `../` trả `400`), đứng ở DB `master` -> chuyển `SINGLE_USER` ngắt kết nối cũ -> `RESTORE` -> trả `MULTI_USER` -> gọi `resetPool()` mở kết nối mới cho Node.js.
 
 ---
 
@@ -99,8 +97,8 @@ Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gia
   HAVING COUNT(b.BookingID) >= 2 AND SUM(b.TotalAmount) >= 5000000
   ORDER BY TotalSpending DESC;
   ```
-  - **Hiểu dễ:** Lọc bỏ đơn hủy trước (`WHERE`), gom theo từng khách hàng (`GROUP BY`), rồi giữ lại nhóm đạt cả 2 điều kiện trong `HAVING`. Kết quả: 11 khách, chị Phạm Thị Hương Giang đứng đầu `65.000.000 VNĐ`.
-  - **Câu bẫy hay hỏi:** *Khác gì giữa `WHERE` và `HAVING`, và vì sao `GROUP BY` liệt kê cả `Phone`, `Email`?* -> `WHERE` lọc từng dòng đơn trước khi cộng, còn `HAVING` lọc sau khi đã cộng `COUNT`/`SUM`; mọi cột không nằm trong hàm tổng hợp ở `SELECT` đều bắt buộc phải có mặt ở `GROUP BY`.
+  - **Hiểu dễ:** Bỏ đơn hủy trước (`WHERE`), gom theo từng khách (`GROUP BY`), rồi giữ lại 11 khách có `>= 2` đơn và tổng chi `>= 5` triệu (`HAVING`).
+  - **Bẫy hay hỏi:** *`WHERE` khác gì `HAVING`?* -> `WHERE` lọc từng dòng đơn trước khi cộng, còn `HAVING` lọc kết quả sau khi đã cộng `COUNT`/`SUM`.
 
 - **`Q05` - Các tháng có tổng doanh thu trên 20 triệu VNĐ:**
   ```sql
@@ -112,8 +110,8 @@ Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gia
   HAVING SUM(v.TotalAmount) > 20000000
   ORDER BY ReportYear ASC, ReportMonth ASC;
   ```
-  - **Hiểu dễ:** Đọc sẵn từ `vw_RevenueSummary` (đã loại đơn hủy và tách CTE), gom theo năm + tháng, lọc `HAVING SUM > 20.000.000` (ra 8 tháng, Tháng 11 đỉnh `95.250.000 VNĐ`).
-  - **Câu bẫy hay hỏi:** *`CONVERT(VARCHAR(7), v.CheckInDate, 23)` làm gì và sao phải `ORDER BY ReportYear, ReportMonth` thay vì sắp theo `MonthLabel`?* -> Format `23` lấy chuẩn `yyyy-mm` (`2026-11`), còn sắp xếp theo 2 số năm/tháng tránh việc chữ `'Tháng 10/2026'` bị xếp sai trước `'Tháng 02/2026'` nếu sort dạng chữ.
+  - **Hiểu dễ:** Đọc sẵn từ `vw_RevenueSummary`, gom theo năm/tháng, giữ lại 8 tháng vượt `20` triệu (Tháng 11 cao nhất `95,25` triệu).
+  - **Bẫy hay hỏi:** *Sao sắp theo số `ReportYear, ReportMonth` thay vì chữ?* -> Để chữ `'Tháng 10'` không bị xếp sai lên trước `'Tháng 02'`.
 
 - **`Q09` - Tổng hợp doanh thu 4 quý năm 2026:**
   ```sql
@@ -124,8 +122,8 @@ Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gia
   GROUP BY YEAR(v.CheckInDate), DATEPART(QUARTER, v.CheckInDate)
   ORDER BY ReportYear ASC, ReportQuarter ASC;
   ```
-  - **Hiểu dễ:** Dùng hàm `DATEPART(QUARTER, CheckInDate)` chia 37 đơn hợp lệ vào 4 quý năm 2026, cộng tổng bằng `500.905.000 VNĐ` (Quý IV cao nhất `212.910.000 VNĐ` / 12 đơn).
-  - **Câu bẫy hay hỏi:** *Nếu `Q09` query trực tiếp bảng `Bookings JOIN BookingRooms` thay vì đọc `vw_RevenueSummary` thì sao?* -> Tiền phòng và tổng đơn sẽ bị nhân đôi ở các đơn đặt từ 2 phòng trở lên.
+  - **Hiểu dễ:** Dùng `DATEPART(QUARTER, ...)` chia 37 đơn vào 4 quý năm 2026, cộng tổng bằng `500.905.000 VNĐ` (Quý IV cao nhất).
+  - **Bẫy hay hỏi:** *Sao đọc `vw_RevenueSummary` mà không join thẳng `Bookings` với `BookingRooms`?* -> Join thẳng sẽ cộng đôi tổng đơn ở những đơn đặt 2 phòng trở lên.
 
 ---
 
@@ -139,20 +137,20 @@ Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gia
 
 ## 7. Bộ 10 câu hỏi vấn đáp tủ (Dạng BẢNG Song ngữ Anh - Việt)
 
-| # | Câu hỏi (VI / EN) | Hiểu nhanh (Tiếng Việt) | Trả lời ngắn bằng tiếng Anh (Đọc thẳng) |
+| # | Câu hỏi (VI / EN) | Hiểu nhanh (1 câu tiếng Việt) | Trả lời tiếng Anh ngắn, dễ đọc |
 | :--- | :--- | :--- | :--- |
-| 1 | Vì sao `vw_RevenueSummary` tách 2 CTE `RoomAgg` và `ServiceAgg`?<br>*Why split `RoomAgg` and `ServiceAgg` inside `vw_RevenueSummary`?* | Tránh tích Descartes `M × N` khi nối cả phòng và dịch vụ. | Joining both detail tables directly creates `M x N` row multiplication; splitting `RoomAgg` and `ServiceAgg` keeps one exact row per booking. |
-| 2 | Vì sao tổng 40 đơn là `508.055.000` còn báo cáo là `500.905.000`?<br>*Why is reported revenue `500.905M` while raw table sum is `508.055M`?* | Loại 3 đơn `Cancelled` trị giá `7.150.000 VNĐ` khỏi báo cáo. | Reports exclude the 3 `Cancelled` bookings totaling `7.150M VND`, reporting only the 37 valid bookings (`500.905M VND`). |
-| 3 | Khi lọc `@RoomTypeID` trong `sp_GetRevenueReport`, đơn 2 hạng phòng xử lý sao?<br>*How does `@RoomTypeID` filter work without inflating rows?* | Dùng `EXISTS` kiểm tra đơn có ít nhất 1 phòng thuộc hạng đó. | `EXISTS` selects bookings with at least one matching room without duplicating rows, while booking-level services stay on the booking. |
-| 4 | Vì sao trong `Q04` vừa có `WHERE` vừa có `HAVING`?<br>*What is the difference between `WHERE` and `HAVING` in `Q04`?* | `WHERE` bỏ đơn hủy trước khi gom nhóm; `HAVING` lọc tổng sau khi gom. | `WHERE` removes cancelled rows before grouping, whereas `HAVING` filters each customer's aggregated `COUNT` and `SUM`. |
-| 5 | Nếu khôi phục DB mà quên `resetPool()` thì sao?<br>*What happens if `resetPool()` is omitted after `RESTORE DATABASE`?* | Pool cũ bị `SINGLE_USER` ngắt socket nên API báo lỗi kết nối. | `SET SINGLE_USER WITH ROLLBACK IMMEDIATE` drops active sockets, so Node.js needs `resetPool()` to open clean database connections. |
-| 6 | Nếu `Staff` gõ thẳng URL `/reports.html` hoặc `/backup.html` thì sao?<br>*What happens if `Staff` visits `/reports.html` or `/backup.html`?* | Giao diện từ chối ngay và API Backend chặn bằng `403 Forbidden`. | The page denies access in UI, and every report and backup API endpoint checks `requireAdmin` and returns HTTP `403 Forbidden`. |
-| 7 | Hệ thống chống SQL Injection và Path Traversal thế nào?<br>*How do you block SQL Injection and malicious `.bak` paths?* | SQL bind qua `.input()`, còn Restore kiểm tra tên file bằng Regex trả `400`. | Queries bind inputs via `mssql` `.input()` and allowlists, while `.bak` restore enforces `^[a-zA-Z0-9_-]+\\.bak$` and rejects `../` with `400`. |
-| 8 | Vì sao giữ nguyên 8 bảng mà không tách thêm bảng `Payments`?<br>*Why keep 8 tables instead of adding a `Payments` table?* | Khách sạn 20 phòng thu 1 lần lúc Check-out nên gắn trên `Bookings` tránh phân mảnh. | Single-checkout settlement fits cleanly on `Bookings`; a `Payments` table is scoped as an extension if split deposits are needed later. |
-| 9 | **Hỏi chéo (Minh/Đăng):** Hệ thống khóa tài khoản và kiểm tra hộ chiếu ra sao?<br>*How are staff accounts locked and passports validated?* | `requireLogin` check lại `IsActive` mỗi request; hộ chiếu check `Latin1_General_BIN2`. | `requireLogin` re-verifies `IsActive` per request for instant lockouts, while `CK_Customers_IdentityFormat` enforces `Latin1_General_BIN2` ASCII checks. |
-| 10 | **Hỏi chéo (Tiến Anh):** Vì sao phải chèn 2 phòng cùng lúc và vì sao `NOT EXISTS` tốt hơn `NOT IN`?<br>*Why batch-insert booking rooms and prefer `NOT EXISTS`?* | Chèn lô để Trigger cộng đủ tổng `MaxGuests`; `NOT EXISTS` không bị sập khi gặp `NULL`. | Batch inserts pass the Trigger's combined `MaxGuests` check, and `NOT EXISTS` stays safe against `NULL` rows unlike `NOT IN`. |
+| 1 | Vì sao `vw_RevenueSummary` tách 2 CTE `RoomAgg` và `ServiceAgg`?<br>*Why split `RoomAgg` and `ServiceAgg` inside `vw_RevenueSummary`?* | Nối thẳng 2 bảng con sẽ nhân dòng (`M × N`); tách `RoomAgg` và `ServiceAgg` để mỗi đơn chỉ có đúng 1 dòng. | Two CTEs sum rooms and services separately, so total revenue is never counted twice. |
+| 2 | Vì sao tổng 40 đơn là `508.055.000` còn báo cáo là `500.905.000`?<br>*Why is reported revenue `500.905M` while raw table sum is `508.055M`?* | Báo cáo đã loại 3 đơn hủy (`Cancelled`) trị giá `7.150.000 VNĐ`, chỉ tính 37 đơn hợp lệ. | Reports exclude 3 cancelled bookings worth 7.15 million VND, showing 37 valid bookings. |
+| 3 | Khi lọc `@RoomTypeID`, đơn có 2 hạng phòng xử lý sao?<br>*How does the `@RoomTypeID` filter work without inflating rows?* | Dùng `EXISTS` chỉ kiểm tra đơn có phòng hạng đó không, tránh nhân dòng kết quả. | EXISTS checks if a booking has that room type without duplicating revenue rows. |
+| 4 | Vì sao trong `Q04` vừa có `WHERE` vừa có `HAVING`?<br>*What is the difference between `WHERE` and `HAVING` in `Q04`?* | `WHERE` bỏ đơn hủy trước khi gom nhóm; `HAVING` lọc tổng `COUNT`/`SUM` sau khi gom. | WHERE removes cancelled rows first, and HAVING filters each guest's totals after grouping. |
+| 5 | Nếu khôi phục DB mà quên `resetPool()` thì sao?<br>*What happens if `resetPool()` is omitted after restore?* | `SINGLE_USER` đã cắt các kết nối cũ, quên `resetPool()` sẽ làm web gọi API bị lỗi kết nối. | Restore closes old SQL connections, so resetPool() opens fresh ones for Node.js. |
+| 6 | Nếu `Staff` gõ thẳng URL `/reports.html` hoặc `/backup.html` thì sao?<br>*What happens if `Staff` opens `/reports.html` or `/backup.html`?* | Giao diện chặn luôn và mọi API báo cáo/sao lưu đều trả lỗi `403 Forbidden`. | The page blocks access, and backend APIs check requireAdmin and return 403 Forbidden. |
+| 7 | Hệ thống chống SQL Injection và Path Traversal thế nào?<br>*How do you block SQL Injection and unsafe `.bak` paths?* | SQL dùng `.input(...)` và danh sách trắng; Restore kiểm tra tên `.bak` bằng Regex, chặn `../` trả `400`. | SQL uses .input() parameters, and restore checks .bak filenames with regex to block ../ paths. |
+| 8 | Vì sao giữ nguyên 8 bảng mà không tách thêm bảng `Payments`?<br>*Why keep 8 tables instead of adding a `Payments` table?* | Khách sạn 20 phòng thu tiền 1 lần khi Check-out nên gắn trên `Bookings` cho gọn. | Guests pay once at check-out, so keeping payment on Bookings keeps reports simple. |
+| 9 | **Hỏi chéo (Minh/Đăng):** Khóa tài khoản nhân viên và kiểm tra hộ chiếu ra sao?<br>*How are staff accounts locked and passports checked?* | Khóa tài khoản kiểm tra `IsActive` mỗi lần gọi API; hộ chiếu kiểm tra không dấu bằng `BIN2`. | requireLogin checks IsActive on every request, and passports use BIN2 character checks. |
+| 10 | **Hỏi chéo (Tiến Anh):** Sao phải chèn nhiều phòng 1 lần và dùng `NOT EXISTS`?<br>*Why batch-insert booking rooms and prefer `NOT EXISTS`?* | Chèn nhiều phòng cùng lúc để Trigger cộng đủ tổng `MaxGuests`; `NOT EXISTS` không bị hỏng khi gặp `NULL`. | Batch insert passes total MaxGuests triggers, and NOT EXISTS stays safe with NULL values. |
 
 **3 câu "chữa cháy" bằng tiếng Anh khi bị bí:**
-- *Khi quên chi tiết phần bạn khác:* `"My teammate implemented that module; on the reporting side our views read from the validated Bookings records."`
-- *Khi muốn mở file SQL hay báo cáo xem lại:* `"May I open `02_views_reports.sql` or `/reports.html` on screen to show the exact formula?"`
-- *Khi nghe chưa rõ:* `"Could you repeat that question, please? Are you asking about the Dual CTE view or the database restore flow?"`
+- *Khi quên chi tiết phần bạn khác:* `"My teammate built that module. Our report views read from the validated Bookings table."`
+- *Khi muốn mở file SQL hay báo cáo xem lại:* `"May I open 02_views_reports.sql or /reports.html on screen to show the formula?"`
+- *Khi nghe chưa rõ:* `"Sorry, could you repeat that? Are you asking about the two CTEs or the backup restore?"`

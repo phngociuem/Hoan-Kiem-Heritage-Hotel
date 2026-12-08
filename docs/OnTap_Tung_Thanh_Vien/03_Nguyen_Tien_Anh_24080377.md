@@ -31,37 +31,38 @@ Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gi
 
 ## 3. Nền tảng vỡ lòng cho người mới tinh (Ai cũng phải thuộc)
 
-### 6 quy tắc nhập môn nhớ trong 1 câu
-1. **Chuẩn 3NF là gì:** Mỗi bảng chỉ lưu thông tin của riêng bảng đó; không lưu cột lặp lại và không lưu cột phụ thuộc bắc cầu.
-2. **Quan hệ `1-N` vs `N-N`:** `1-N` nối bằng 1 khóa ngoại (`Users -> Bookings`); `N-N` tách qua bảng trung gian (`BookingRooms`, `BookingServices`).
-3. **`View` vs `Stored Procedure` vs `Trigger`:** `View` là bảng ảo để đọc; `Stored Procedure` (`sp_RecalculateBookingTotal`) gọi khi cần tính lại tiền; `Trigger` tự động canh gác mỗi khi bảng bị `INSERT` hay `UPDATE`.
-4. **Chống SQL Injection ở Backend:** Giá trị nhập trong `bookings.js` đều truyền qua `.input(...)`; cột `ORDER BY` chọn từ danh sách trắng `ALLOWED_BOOKING_SORTS`.
-5. **Thứ tự chạy 4 file SQL (`1 -> 2 -> 3 -> 4`):** Phần 3 (`01_part3_bookings.sql`) nối khóa ngoại sang Phần 1 và Phần 2 nên phải chạy thứ 3; đầu file có khóa `SET NOEXEC ON/OFF` kiểm tra đủ bảng/dữ liệu mẫu trước khi chạy.
-6. **Vì sao giữ 8 bảng mà không tách thêm `Payments` / `HousekeepingLogs`:** Ở quy mô 20 phòng thanh toán 1 lần lúc Check-out, gắn `PaymentMethod`, `CheckedInAt`, `CheckedOutAt` ngay lên `Bookings` giúp truy vấn gọn hơn; mở rộng đặt cọc nhiều đợt sau này mới tách `Payments`.
+### 6 ý vỡ lòng (nhớ trong 1 dòng)
+1. **Chuẩn 3NF:** Mỗi bảng chỉ lưu 1 chủ đề riêng, tránh ghi lặp (như tách `RoomTypes` khỏi `Rooms` để đổi giá 1 lần là xong).
+2. **`1-N` vs `N-N`:** `1-N` nối trực tiếp bằng 1 cột mã (`Users -> Bookings`); `N-N` phải thêm bảng giữa (`BookingRooms`, `BookingServices`).
+3. **`View` / `SP` / `Trigger`:** `View` là bảng ảo để đọc cho gọn; `SP` (`sp_RecalculateBookingTotal`) là hàm gọi tính lại tiền; `Trigger` tự chạy ngầm chặn lỗi.
+4. **Chống SQL Injection:** Mọi dữ liệu người dùng nhập trong `bookings.js` đều truyền qua `.input(...)`, còn `ORDER BY` chọn từ danh sách cố định (`ALLOWED_BOOKING_SORTS`).
+5. **Thứ tự 4 file SQL (`1 -> 2 -> 3 -> 4`):** Phần 3 (`01_part3_bookings.sql`) chạy thứ 3 sau Phần 1 và 2; có khóa `SET NOEXEC` chặn chạy nhầm đè dữ liệu.
+6. **Vì sao giữ 8 bảng:** Khách sạn 20 phòng thu tiền 1 lần khi Check-out nên lưu luôn trên `Bookings` cho gọn; khi nào có đặt cọc nhiều đợt mới thêm bảng `Payments`.
 
 ### Từ điển 12 từ tiếng Anh hay gặp khi bảo vệ
 
 | Thuật ngữ | Nghĩa dễ hiểu | Thuật ngữ | Nghĩa dễ hiểu |
 | :--- | :--- | :--- | :--- |
-| **Primary Key (PK)** | Mã duy nhất phân biệt từng dòng | **Rollback** | Hủy toàn bộ thay đổi dở dang khi gặp lỗi |
-| **Foreign Key (FK)** | Dây móc nối sang PK của bảng khác | **Set-Based Trigger** | Trigger xử lý cả bảng `inserted`/`deleted` cùng lúc |
-| **Normalization (3NF)** | Tách bảng bỏ trùng lặp và phụ thuộc bắc cầu | **Stored Procedure** | Hàm SQL lưu sẵn, gọi chạy bằng `EXEC` |
-| **Junction Table** | Bảng trung gian nối nhiều-nhiều (`BookingRooms`) | **View** | Bảng ảo ghép sẵn để đọc cho gọn |
-| **Snapshot Price** | Chốt cứng giá lịch sử tại lúc giao dịch | **Nested Subquery** | Câu `SELECT` lồng bên trong câu `SELECT` khác |
-| **Transaction** | Bọc nhiều lệnh thành 1 khối an toàn (`BEGIN TRAN`) | **Same-Day Turnover** | Khách cũ trả phòng sáng, khách mới vào buổi chiều |
+| **Primary Key (PK)** | Mã riêng của từng dòng | **Rollback** | Hủy hết thao tác dở dang khi có lỗi |
+| **Foreign Key (FK)** | Cột móc nối sang mã PK bảng khác | **Set-Based Trigger** | Trigger xử lý nhiều dòng cùng lúc (không dùng vòng lặp) |
+| **3NF** | Tách bảng để không lặp dữ liệu | **Stored Procedure** | Hàm SQL lưu sẵn, gọi chạy bằng `EXEC` |
+| **Junction Table** | Bảng giữa tách quan hệ nhiều-nhiều (`BookingRooms`) | **View** | Bảng ảo gom sẵn nhiều bảng để đọc nhanh |
+| **Snapshot Price** | Chốt cứng giá lúc đặt để hóa đơn cũ không đổi | **Subquery** | Câu `SELECT` lồng bên trong câu khác |
+| **Transaction** | Gộp nhiều lệnh: xong hết hoặc hủy hết | **Same-Day Turnover** | Khách cũ trả phòng sáng, khách mới vào buổi chiều |
 
 ---
 
-## 4. Kiến thức chuyên sâu Phần 3 của Tiến Anh
+## 4. Phần Tiến Anh làm (Nhớ gọn 3 ý)
 
-- **3 bảng giao dịch (`01_part3_bookings.sql`):**
-  - `Bookings` (Master, 15 cột): Có `CK_Bookings_Dates` (`CheckOutDate > CheckInDate`), `CK_Bookings_CheckOutTime` (`CheckedOutAt >= CheckedInAt`), và **`CK_Bookings_PaymentSync`** (`Unpaid` bắt buộc `PaymentMethod IS NULL`, `Paid` bắt buộc `PaymentMethod IS NOT NULL`).
-  - `BookingRooms` (Detail N-N, 3 cột): Khóa chính kép `(BookingID, RoomID)` để 1 phòng không gán trùng 2 lần trong cùng đơn; giữ `PricePerNight` chốt tại thời điểm đặt.
-  - `BookingServices` (Detail N-N, 6 cột): Dùng khóa tự tăng `BookingServiceID` (không dùng khóa kép) vì khách có thể gọi cùng 1 dịch vụ nhiều lần tại các giờ `UsedAt` khác nhau; giữ `UnitPrice` lịch sử.
-- **4 Trigger Set-Based & Thủ tục `sp_RecalculateBookingTotal`:**
-  1. `trg_BookingRooms_CheckOverlap` (`AFTER INSERT, UPDATE`): Chặn trùng ngày `A1 < B2 AND A2 > B1` với đơn `Confirmed`/`CheckedIn`, và chặn nếu `b.GuestCount > SUM(rt.MaxGuests)`. Không gắn `DELETE` để `PUT /api/bookings/:id` xóa phòng cũ trước rồi chèn lô mới mà không bị vướng giữa chừng.
-  2. `trg_BookingItems_UpdateTotal` & 3. `trg_BookingItems_UpdateTotal_Services`: Gom `BookingID` từ `inserted UNION deleted` rồi `UPDATE` thẳng `TotalAmount` bằng `fn_CalculateNights`.
-  4. `trg_Bookings_UpdateDatesOrStatus` (`AFTER UPDATE` trên `Bookings`): Dòng đầu viết `IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status) OR UPDATE(GuestCount)) RETURN;` để thoát ngay khi chỉ có `TotalAmount` đổi (chống lặp vô hạn).
+- **3 bảng đặt phòng (`01_part3_bookings.sql`):**
+  - `Bookings` (đơn chính): kiểm tra ngày trả > ngày nhận, giờ trả >= giờ nhận, và **`CK_Bookings_PaymentSync`** (`Unpaid` thì để trống cách thanh toán, `Paid` thì bắt buộc có `Cash`/`Transfer`/`Card`).
+  - `BookingRooms`: khóa chính kép `(BookingID, RoomID)` để 1 phòng chỉ vào đơn 1 lần, chốt cứng `PricePerNight`.
+  - `BookingServices`: khóa tự tăng `BookingServiceID` vì khách có thể gọi 1 dịch vụ nhiều lần theo giờ `UsedAt`, chốt cứng `UnitPrice`.
+- **4 Trigger chạy ngầm (xử lý được nhiều dòng cùng lúc):**
+  1. `trg_BookingRooms_CheckOverlap`: chặn đặt trùng lịch (`A1 < B2 AND A2 > B1`) và chặn quá số khách (`GuestCount > SUM(MaxGuests)`). Không gắn lên `DELETE` để lúc sửa đơn xóa phòng cũ rồi thêm phòng mới không bị chặn giữa chừng.
+  2. `trg_BookingItems_UpdateTotal` & 3. `trg_BookingItems_UpdateTotal_Services`: tự cộng lại `TotalAmount` mỗi khi đổi phòng hoặc dịch vụ.
+  4. `trg_Bookings_UpdateDatesOrStatus`: chỉ chạy khi đổi ngày, trạng thái hoặc số khách; nếu chỉ đổi `TotalAmount` thì thoát ngay để không tự gọi lại mình mãi.
+- **Giao dịch an toàn (`sql.Transaction`):** Đặt nhiều phòng và dịch vụ được bọc trong 1 `Transaction`; nếu phòng thứ 2 bị trùng lịch, SQL `ROLLBACK` hủy sạch cả đơn (không lưu dở dang) và trả lỗi `409 Conflict`.
 
 ---
 
@@ -97,8 +98,8 @@ Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gi
   INNER JOIN dbo.Rooms r ON br.RoomID = r.RoomID
   INNER JOIN dbo.RoomTypes rt ON r.RoomTypeID = rt.RoomTypeID;
   ```
-  - **Hiểu dễ:** Đi từ `Bookings` nối sang `Customers` (tên khách), `Users` (nhân viên lập đơn), `BookingRooms` (phòng nào và giá chốt bao nhiêu), `Rooms` (số phòng) và `RoomTypes` (hạng phòng).
-  - **Câu bẫy hay hỏi:** *Vì sao hiển thị `br.PricePerNight` chứ không lấy `rt.BasePrice`?* -> `br.PricePerNight` là giá lịch sử chốt lúc khách đặt; sửa giá niêm yết ở `RoomTypes` không làm thay đổi giá các đơn đã lập.
+  - **Hiểu dễ:** Nối 6 bảng để in đầy đủ thông tin đơn, khách, nhân viên, phòng và giá chốt `br.PricePerNight`.
+  - **Bẫy hay hỏi:** *Sao lấy `br.PricePerNight` chứ không lấy `rt.BasePrice`?* -> Vì `br.PricePerNight` là giá chốt lúc đặt, đổi giá phòng mới không làm sai đơn cũ.
 
 - **`Q06` - Subquery `NOT EXISTS` tìm phòng trống (`09/12 - 11/12/2026`):**
   ```sql
@@ -112,8 +113,8 @@ Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gi
           AND b.CheckInDate < @To AND b.CheckOutDate > @From
     );
   ```
-  - **Hiểu dễ:** Lấy mọi phòng không bảo trì, rồi loại các phòng đang nằm trong đơn `Confirmed` hoặc `CheckedIn` có ngày giao với `[@From, @To)`. Biến `@RoomTypeID IS NULL` cho phép bỏ lọc hạng phòng khi cần xem tất cả.
-  - **Câu bẫy hay hỏi:** *Vì sao dùng `NOT EXISTS` thay cho `NOT IN`?* -> Nếu tập con trong `NOT IN` có dù chỉ một giá trị `NULL`, toàn bộ `NOT IN` sẽ không trả về dòng nào; `NOT EXISTS` an toàn tuyệt đối với `NULL` và chạy nhanh hơn nhờ dừng sớm.
+  - **Hiểu dễ:** Lấy mọi phòng không bảo trì, rồi loại những phòng đang vướng đơn `Confirmed`/`CheckedIn` trùng ngày.
+  - **Bẫy hay hỏi:** *Sao dùng `NOT EXISTS` thay cho `NOT IN`?* -> Nếu tập con có dù chỉ 1 ô trống `NULL`, `NOT IN` sẽ trả về rỗng; `NOT EXISTS` luôn an toàn và nhanh hơn.
 
 - **`Q07` - Subquery lồng 2 tầng trong `HAVING`:**
   ```sql
@@ -128,8 +129,8 @@ Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gi
       ) AS t
   );
   ```
-  - **Hiểu dễ:** Lớp trong cùng (`t`) cộng tổng tiền từng khách để ra danh sách chi tiêu; lớp giữa tính trung bình `AVG(t.CustomerTotal)`; lớp ngoài chỉ giữ 10 khách có `SUM` lớn hơn mức trung bình đó.
-  - **Câu bẫy hay hỏi:** *Vì sao phải lồng 2 tầng `SELECT` trong `HAVING` mà không viết thẳng `AVG(SUM(b2.TotalAmount))`?* -> SQL Server cấm lồng trực tiếp hai hàm tổng hợp (`AVG(SUM(...))` báo lỗi cú pháp ngay), bắt buộc phải qua bảng con `t`.
+  - **Hiểu dễ:** Bước 1 tính tổng tiền từng khách (`t`), bước 2 lấy trung bình `AVG`, bước 3 chọn 10 khách chi cao hơn mức trung bình đó.
+  - **Bẫy hay hỏi:** *Sao không viết thẳng `AVG(SUM(...))`?* -> SQL Server cấm lồng 2 hàm tổng hợp trực tiếp, bắt buộc phải tách qua bảng con `t`.
 
 ---
 
@@ -143,20 +144,20 @@ Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gi
 
 ## 7. Bộ 10 câu hỏi vấn đáp tủ (Dạng BẢNG Song ngữ Anh - Việt)
 
-| # | Câu hỏi (VI / EN) | Hiểu nhanh (Tiếng Việt) | Trả lời ngắn bằng tiếng Anh (Đọc thẳng) |
+| # | Câu hỏi (VI / EN) | Hiểu nhanh (1 câu tiếng Việt) | Trả lời tiếng Anh ngắn, dễ đọc |
 | :--- | :--- | :--- | :--- |
-| 1 | Vì sao trùng lịch dùng `<` và `>` thay vì `<=` và `>=`?<br>*Why check overlap with `<` and `>` instead of `<=` and `>=`?* | Để khách mới nhận phòng buổi chiều đúng ngày khách cũ trả sáng đó. | Strict `<` and `>` allow same-day turnover, where one guest checks out in the morning and another checks in that afternoon. |
-| 2 | Vì sao `BookingRooms` PK kép còn `BookingServices` PK tự tăng?<br>*Why composite PK for `BookingRooms` vs `IDENTITY` for `BookingServices`?* | Một phòng chỉ gắn 1 lần, còn một dịch vụ khách có thể gọi nhiều lần theo giờ. | Each room joins a booking once, while a guest can order the same service multiple times at different `UsedAt` timestamps. |
-| 3 | Vì sao `trg_BookingRooms_CheckOverlap` không gắn `DELETE`?<br>*Why omit `DELETE` from `trg_BookingRooms_CheckOverlap`?* | Để API `PUT /api/bookings/:id` xóa phòng cũ trước rồi chèn mới mà không bị chặn giữa chừng. | `PUT /api/bookings/:id` deletes old rooms before batch-inserting new ones; omitting `DELETE` avoids false capacity rollbacks mid-update. |
-| 4 | Vì sao `Q07` phải viết subquery lồng 2 tầng?<br>*Why does `Q07` nest two `SELECT` layers inside `HAVING`?* | Vì SQL Server không cho phép viết gộp `AVG(SUM(...))`. | SQL Server forbids nesting aggregate functions like `AVG(SUM(...))`, so the inner query sums per customer first before computing `AVG`. |
-| 5 | Làm sao `trg_Bookings_UpdateDatesOrStatus` không chạy lặp vô hạn?<br>*How does the update trigger prevent infinite recursion?* | Dòng đầu kiểm tra `IF NOT UPDATE(...) RETURN`, bỏ qua khi chỉ đổi `TotalAmount`. | Its first line runs `IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status) OR UPDATE(GuestCount)) RETURN;`, skipping `TotalAmount` writes. |
-| 6 | Nếu đơn nhiều phòng bị trùng ở phòng thứ 2 thì phòng 1 có bị lưu nhầm không?<br>*If room 2 conflicts in a multi-room booking, is room 1 left behind?* | Không, `sql.Transaction` + `ROLLBACK` của Trigger hủy sạch và trả `409 Conflict`. | No. The trigger rolls back the entire `sql.Transaction` cleanly, returning HTTP `409 Conflict` with zero partial records left behind. |
-| 7 | Hệ thống chống SQL Injection thế nào?<br>*How does the backend prevent SQL Injection?* | Tham số qua `.input()` và `ORDER BY` chọn từ `ALLOWED_BOOKING_SORTS`. | All filter inputs bind safely via `mssql` `.input()`, while dynamic `ORDER BY` clauses pick constants from allowlists like `ALLOWED_BOOKING_SORTS`. |
-| 8 | Vì sao giữ nguyên 8 bảng mà không tách thêm bảng `Payments`?<br>*Why keep 8 tables instead of adding a `Payments` table?* | Quy mô 20 phòng thanh toán 1 lần khi Check-out nên lưu trên `Bookings` cho gọn. | Single-payment check-out fits directly on `Bookings` without extra joins; `Payments` is scoped as a future extension for partial deposits. |
-| 9 | **Hỏi chéo (Minh/Đăng):** Làm sao chặn hộ chiếu sai và khóa tài khoản nhân viên đang dùng?<br>*How do you validate passports and lock active staff accounts?* | Hộ chiếu check `COLLATE Latin1_General_BIN2`, khóa tài khoản dùng `requireLogin` check lại `IsActive`. | Passports are verified using `Latin1_General_BIN2`, and `requireLogin` queries `IsActive` on every API call to revoke disabled users at once. |
-| 10 | **Hỏi chéo (Bách):** Vì sao báo cáo dùng 2 CTE và làm sao khôi phục `.bak`?<br>*Why use dual CTEs for revenue and how does DB restore work?* | Tách `RoomAgg` + `ServiceAgg` chống nhân dòng; restore kết nối `master` + `SINGLE_USER` + `resetPool()`. | Dual CTEs split rooms and services to avoid `M x N` inflation, while restore uses `master`, `SINGLE_USER`, and `resetPool()` to refresh Node.js sockets. |
+| 1 | Vì sao trùng lịch dùng `<` và `>` thay vì `<=` và `>=`?<br>*Why check overlap with `<` and `>` instead of `<=` and `>=`?* | Để khách cũ trả phòng sáng, khách mới vẫn nhận phòng đó vào buổi chiều cùng ngày. | Using < and > allows one guest to check out in the morning and another to check in that afternoon. |
+| 2 | Vì sao `BookingRooms` PK kép còn `BookingServices` PK tự tăng?<br>*Why composite PK for `BookingRooms` vs `IDENTITY` for `BookingServices`?* | 1 phòng chỉ gắn 1 lần trong đơn, còn 1 dịch vụ khách có thể gọi nhiều lần. | One room joins a booking once, while a guest can order the same service many times. |
+| 3 | Vì sao `trg_BookingRooms_CheckOverlap` không gắn `DELETE`?<br>*Why omit `DELETE` from `trg_BookingRooms_CheckOverlap`?* | Để lúc sửa đơn xóa phòng cũ rồi thêm phòng mới không bị Trigger chặn giữa chừng. | Updating a booking deletes old rooms before adding new ones, so skipping DELETE avoids false errors. |
+| 4 | Vì sao `Q07` phải viết subquery lồng 2 tầng?<br>*Why does `Q07` nest two `SELECT` layers inside `HAVING`?* | SQL Server cấm viết `AVG(SUM(...))` nên phải tính tổng từng khách trước rồi mới lấy trung bình. | SQL Server cannot run AVG(SUM(...)) directly, so we sum each guest first, then take the average. |
+| 5 | Làm sao `trg_Bookings_UpdateDatesOrStatus` không chạy lặp mãi?<br>*How does the update trigger prevent infinite loops?* | Dòng đầu kiểm tra chỉ chạy khi đổi ngày/trạng thái/số khách; đổi `TotalAmount` thì thoát ngay. | Its first line exits right away when only TotalAmount changes, stopping any loop. |
+| 6 | Nếu đơn nhiều phòng bị trùng ở phòng thứ 2 thì phòng 1 có bị lưu nhầm không?<br>*If room 2 conflicts in a multi-room booking, is room 1 saved?* | Không lưu dở dang, `sql.Transaction` và Trigger `ROLLBACK` hủy sạch cả đơn và trả `409`. | No. The trigger rolls back the whole sql.Transaction and returns 409 Conflict with nothing saved. |
+| 7 | Hệ thống chống SQL Injection thế nào?<br>*How does the backend prevent SQL Injection?* | Dữ liệu lọc truyền qua `.input(...)`, còn `ORDER BY` chọn từ danh sách trắng. | All user values bind through .input(), and ORDER BY only picks fixed safe columns. |
+| 8 | Vì sao giữ nguyên 8 bảng mà không tách thêm bảng `Payments`?<br>*Why keep 8 tables instead of adding a `Payments` table?* | Khách sạn 20 phòng thu tiền 1 lần lúc Check-out nên lưu trên `Bookings` cho gọn. | Guests pay once at check-out, so storing payment on Bookings keeps our 8 tables simple. |
+| 9 | **Hỏi chéo (Minh/Đăng):** Làm sao chặn hộ chiếu sai và khóa tài khoản nhân viên?<br>*How do you validate passports and lock staff accounts?* | Hộ chiếu kiểm tra không dấu bằng `BIN2`; khóa tài khoản kiểm tra lại `IsActive` ở mọi request. | Passports use BIN2 checks, and requireLogin re-checks IsActive on every API call. |
+| 10 | **Hỏi chéo (Bách):** Vì sao báo cáo dùng 2 CTE và làm sao khôi phục `.bak`?<br>*Why use two CTEs for revenue and how does DB restore work?* | Tách 2 CTE để không cộng đúp tiền; Restore đứng ở `master`, bật `SINGLE_USER` rồi gọi `resetPool()`. | Two CTEs avoid double counting, and restore uses master, SINGLE_USER, and resetPool(). |
 
 **3 câu "chữa cháy" bằng tiếng Anh khi bị bí:**
-- *Khi quên chi tiết của bạn khác:* `"That constraint is handled in my teammate's module; on the booking side we rely on it inside our transaction."`
-- *Khi muốn nhìn lại file SQL:* `"May I open `01_part3_bookings.sql` or `04_queries_tienanh.sql` to verify the exact lines?"`
-- *Khi nghe chưa rõ:* `"Sorry, could you please repeat the question? Did you ask about the trigger or query Q06?"`
+- *Khi quên chi tiết của bạn khác:* `"My teammate built that rule. In bookings, we rely on it inside our transaction."`
+- *Khi muốn nhìn lại file SQL:* `"May I open 01_part3_bookings.sql or 04_queries_tienanh.sql to check the lines?"`
+- *Khi nghe chưa rõ:* `"Sorry, could you repeat that? Are you asking about the trigger or query Q06?"`

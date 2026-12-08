@@ -33,38 +33,38 @@ Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng th
 
 ## 3. Nền tảng vỡ lòng cho người mới tinh (Ai cũng phải thuộc)
 
-### 6 quy tắc nhập môn nhớ trong 1 câu
-1. **Chuẩn 3NF là gì:** Mỗi bảng chỉ nói về một đối tượng riêng; tách bảng để khi sửa giá hoặc tên hạng phòng không phải đi sửa lặp lại hàng chục dòng.
-2. **Quan hệ `1-N` vs `N-N`:** `1-N` nối trực tiếp bằng 1 khóa ngoại (1 hạng phòng có nhiều phòng); `N-N` bắt buộc tách thêm bảng trung gian (1 đơn đặt nhiều phòng và 1 phòng nằm ở nhiều đơn qua `BookingRooms`).
-3. **`View` vs `Stored Procedure` vs `Trigger`:** `View` là bảng ảo để đọc cho gọn; `Stored Procedure` là hàm lưu sẵn để gọi tính toán/lọc báo cáo; `Trigger` là người gác cổng tự động chạy ngầm mỗi khi `INSERT` hoặc `UPDATE`.
-4. **Chống SQL Injection ở Backend:** Mọi giá trị người dùng gõ vào `WHERE` đều đi qua `.input(tên, kiểu, giáTrị)` (không ghép chuỗi thô), còn tên cột `ORDER BY` chọn từ bảng danh sách trắng (`SORT_MAP` / `ALLOWED_BOOKING_SORTS`).
-5. **Thứ tự chạy 4 file SQL (`1 -> 2 -> 3 -> 4`):** Bảng cha (`Users`, `Customers`, `Rooms`) phải có trước bảng con (`Bookings`, `BookingRooms`); đầu 3 file cài đặt đều có khóa `SET NOEXEC ON/OFF` chặn chạy nhầm đè dữ liệu.
-6. **Vì sao giữ 8 bảng mà không tách thêm `Payments` / `HousekeepingLogs`:** Quy mô 20 phòng thanh toán 1 lần lúc Check-out chỉ cần thêm cột `PaymentMethod`, `CheckedInAt`, `CheckedOutAt` trên `Bookings` là đủ, không gây chia nhỏ truy vấn; khi mở rộng đặt cọc nhiều đợt mới gắn thêm bảng `Payments`.
+### 6 ý vỡ lòng (nhớ trong 1 dòng)
+1. **Chuẩn 3NF:** Mỗi bảng chỉ lưu 1 chủ đề riêng, tránh ghi lặp (như tách `RoomTypes` khỏi `Rooms` để đổi giá 1 lần là xong).
+2. **`1-N` vs `N-N`:** `1-N` nối trực tiếp bằng 1 cột mã (`RoomTypes -> Rooms`); `N-N` phải thêm bảng giữa (`BookingRooms`, `BookingServices`).
+3. **`View` / `SP` / `Trigger`:** `View` là bảng ảo để đọc cho gọn; `SP` là hàm lưu sẵn để gọi; `Trigger` tự chạy ngầm chặn dữ liệu sai.
+4. **Chống SQL Injection:** Mọi dữ liệu người dùng nhập đều truyền qua `.input(...)`, còn cột sắp xếp `ORDER BY` chọn từ danh sách cố định (`SORT_MAP`).
+5. **Thứ tự 4 file SQL (`1 -> 2 -> 3 -> 4`):** Bảng cha tạo trước bảng con; 3 file đầu có khóa `SET NOEXEC` chặn chạy nhầm đè dữ liệu.
+6. **Vì sao giữ 8 bảng:** Khách sạn 20 phòng thu tiền 1 lần khi Check-out nên lưu luôn trên `Bookings` cho gọn; khi nào có đặt cọc nhiều đợt mới thêm bảng `Payments`.
 
 ### Từ điển 12 từ tiếng Anh hay gặp khi bảo vệ
 
 | Thuật ngữ | Nghĩa dễ hiểu | Thuật ngữ | Nghĩa dễ hiểu |
 | :--- | :--- | :--- | :--- |
-| **Primary Key (PK)** | Mã định danh duy nhất của mỗi dòng (như số CCCD) | **Rollback** | Hủy toàn bộ thay đổi dở dang khi có lỗi xảy ra |
-| **Foreign Key (FK)** | Cột móc nối sang PK bảng khác để tránh nhập sai mã | **Collation** | Quy tắc so sánh ký tự (ví dụ `BIN2` kiểm tra ASCII chuẩn) |
-| **Normalization (3NF)** | Tách bảng bỏ dữ liệu lặp và phụ thuộc bắc cầu | **Stored Procedure** | Đoạn lệnh SQL đóng gói sẵn, gọi bằng lệnh `EXEC` |
-| **Junction Table** | Bảng trung gian tách quan hệ nhiều-nhiều (`N-N`) | **View** | Câu lệnh `SELECT` đặt tên sẵn dùng như bảng ảo |
-| **Trigger** | Lệnh tự kích hoạt khi bảng bị `INSERT`/`UPDATE`/`DELETE` | **CTE (`WITH`)** | Bảng tạm tạo trong lúc chạy 1 câu truy vấn để gom nhóm riêng |
-| **Transaction** | Bọc nhiều bước thành 1 khối: xong hết hoặc hủy hết | **Subquery** | Câu `SELECT` lồng bên trong câu `SELECT`/`WHERE`/`HAVING` |
+| **Primary Key (PK)** | Mã riêng của từng dòng (như số CCCD) | **Rollback** | Hủy hết thao tác dở dang khi có lỗi |
+| **Foreign Key (FK)** | Cột móc nối sang mã PK bảng khác | **Collation (`BIN2`)** | So từng chữ cái/số chuẩn, không lẫn dấu |
+| **3NF** | Tách bảng để không lặp dữ liệu | **Stored Procedure** | Hàm SQL lưu sẵn, gọi chạy bằng `EXEC` |
+| **Junction Table** | Bảng giữa tách quan hệ nhiều-nhiều (`N-N`) | **View** | Bảng ảo gom sẵn nhiều bảng để đọc nhanh |
+| **Trigger** | Lệnh tự chạy ngầm khi thêm/sửa/xóa bảng | **CTE (`WITH`)** | Bảng tạm viết đầu câu để gom số liệu |
+| **Transaction** | Gộp nhiều lệnh: xong hết hoặc hủy hết | **Subquery** | Câu `SELECT` lồng bên trong câu khác |
 
 ---
 
-## 4. Kiến thức chuyên sâu Phần 1 của Minh
+## 4. Phần Minh làm (Nhớ gọn 3 ý)
 
 - **3 bảng gốc (`01_part1_master_rooms.sql`):**
-  - `Users`: `UserID` (PK), `Username` (UQ), `PasswordHash` (mã hóa `bcryptjs`), `Role` (`Admin`/`Staff`), `IsActive` (khóa mềm bằng `0` thay vì xóa mất lịch sử).
-  - `RoomTypes`: tách khỏi `Rooms` (bỏ phụ thuộc bắc cầu `RoomID -> RoomTypeID -> BasePrice`), có `AreaSqm` (`10..500`), `BedSummary`, `MaxGuests` (`1..20`), `BasePrice > 0`.
-  - `Rooms`: 20 phòng (`101` đến `405`) nối sang `RoomTypes`; cố ý để phòng `404` và `405` chưa từng có đơn hợp lệ để phục vụ `Q11`.
-- **Hàm `fn_CalculateNights` & View `vw_RoomOverview`:** `fn_CalculateNights` lấy `DATEDIFF(DAY, CheckInDate, CheckOutDate)`, ép tối thiểu bằng `1` đêm. `vw_RoomOverview` ghép `Rooms` và `RoomTypes` liệt kê rõ 11 cột.
-- **Bảo mật Auth/RBAC & Guards (`src/routes/auth.js`, `users.js`, `rooms.js`):**
-  - Đăng nhập xong gọi `req.session.regenerate` đổi ID phiên mới chống đánh cắp phiên (`Session Fixation`).
-  - `requireLogin` truy vấn lại `IsActive` trong `dbo.Users` ở mọi API request -> khóa `IsActive = 0` là bị đá `401` ngay lập tức. `requireAdmin` chặn `Staff` trả `403`.
-  - `PATCH /api/rooms/:id/status`, `PUT /api/rooms/:id`, `PUT /api/room-types/:id`: chặn `409 Conflict` nếu cố đổi trạng thái phòng đang có đơn `CheckedIn` sang khác `Occupied`, hoặc hạ `MaxGuests` làm đơn đang chạy vượt sức chứa.
+  - `Users`: lưu tài khoản, mã hóa mật khẩu bằng `bcryptjs`, khóa nhân viên nghỉ việc bằng `IsActive = 0` (không xóa để giữ lịch sử đơn).
+  - `RoomTypes`: tách riêng khỏi `Rooms` để không lặp giá, lưu thêm diện tích `AreaSqm`, giường `BedSummary`, tối đa `MaxGuests`.
+  - `Rooms`: 20 phòng (`101` đến `405`); cố ý để phòng `404` và `405` chưa từng đặt để test câu `Q11`.
+- **Hàm & View:** `fn_CalculateNights` tính số đêm ở (ép ít nhất `1` đêm để không nhân giá với `0`); `vw_RoomOverview` ghép sẵn `Rooms` và `RoomTypes` cho web đọc nhanh.
+- **Bảo mật & Chặn lỗi (`auth.js`, `users.js`, `rooms.js`):**
+  - Đăng nhập xong đổi mã phiên mới (`session.regenerate`) để tránh bị dùng ké phiên cũ.
+  - Mỗi lần gọi API, `requireLogin` kiểm tra lại `IsActive` trong DB -> Admin bấm khóa là nhân viên bị đá ra (`401`) ngay lập tức. `Staff` vào trang Admin bị chặn `403`.
+  - Đổi trạng thái phòng đang có khách `CheckedIn` hoặc hạ `MaxGuests` nhỏ hơn đơn đang ở đều bị chặn `409 Conflict`.
 
 ---
 
@@ -97,8 +97,8 @@ Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng th
   FROM dbo.Rooms r INNER JOIN dbo.RoomTypes rt ON r.RoomTypeID = rt.RoomTypeID
   GROUP BY r.Floor ORDER BY r.Floor ASC;
   ```
-  - **Hiểu dễ:** Ghép mỗi phòng với hạng phòng, chia theo tầng (`GROUP BY r.Floor`), rồi đếm tổng và đếm có điều kiện các phòng `Available`.
-  - **Câu bẫy hay hỏi:** *Nếu đưa `WHERE r.Status = N'Available'` xuống dưới thay vì dùng `SUM(CASE WHEN ...)` thì sai chỗ nào?* -> Sẽ mất các phòng đang `Occupied`/`Cleaning`/`Maintenance`, làm sai cả `TotalRooms` lẫn `MIN/AVG BasePrice` của tầng đó.
+  - **Hiểu dễ:** Ghép phòng với hạng phòng, gom theo 4 tầng rồi đếm tổng phòng và đếm riêng phòng `Available`.
+  - **Bẫy hay hỏi:** *Sao không lọc `WHERE r.Status = N'Available'`?* -> Lọc ở `WHERE` sẽ bỏ mất phòng đang ở, làm sai tổng số phòng và giá trung bình của tầng.
 
 - **`Q03` - Đếm đơn hợp lệ mỗi phòng:**
   ```sql
@@ -108,8 +108,8 @@ Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng th
   LEFT JOIN dbo.Bookings b ON br.BookingID = b.BookingID AND b.Status <> N'Cancelled'
   GROUP BY r.RoomID, r.RoomNumber, r.Floor, rt.TypeName;
   ```
-  - **Hiểu dễ:** Bắt đầu từ `Rooms` dùng `LEFT JOIN` để giữ đủ 20 phòng; điều kiện loại đơn hủy nằm ngay trên cầu `ON` của `LEFT JOIN` và đếm không trùng mã đơn bằng `COUNT(DISTINCT)`.
-  - **Câu bẫy hay hỏi:** *Chuyển `b.Status <> N'Cancelled'` xuống `WHERE` thì sao?* -> Biến `LEFT JOIN` thành `INNER JOIN`, làm rơi mất 2 phòng `404`, `405` đang có 0 đơn.
+  - **Hiểu dễ:** Dùng `LEFT JOIN` từ `Rooms` để giữ đủ 20 phòng, bỏ đơn hủy ngay ở `ON` và dùng `COUNT(DISTINCT)` để không đếm trùng đơn.
+  - **Bẫy hay hỏi:** *Đưa `b.Status <> N'Cancelled'` xuống `WHERE` thì sao?* -> Sẽ làm rơi mất 2 phòng `404`, `405` đang có `0` đơn.
 
 - **`Q11` - Phòng chưa từng có đơn hợp lệ:**
   ```sql
@@ -121,8 +121,8 @@ Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng th
   ) AS ab ON r.RoomID = ab.RoomID
   WHERE ab.RoomID IS NULL;
   ```
-  - **Hiểu dễ:** Tạo danh sách tạm `ab` gom tất cả phòng đã từng có đơn hợp lệ, rồi lấy `Rooms` đối chiếu sang; bên nào không khớp (`IS NULL`) chính là `404` và `405`.
-  - **Câu bẫy hay hỏi:** *Vì sao cần bảng tạm `ab` với `DISTINCT br.RoomID`?* -> Để gọn bảng phải thành mỗi phòng tối đa 1 dòng trước khi `LEFT JOIN`, không bị nhân bản rồi mới lọc `IS NULL`.
+  - **Hiểu dễ:** Bảng con `ab` gom danh sách các phòng đã từng có đơn hợp lệ; lấy `Rooms` đối chiếu sang, phòng nào không khớp (`IS NULL`) chính là `404` và `405`.
+  - **Bẫy hay hỏi:** *Sao bảng con `ab` cần `DISTINCT`?* -> Để mỗi phòng chỉ xuất hiện 1 dòng trước khi nối, gọn và chính xác.
 
 ---
 
@@ -137,20 +137,20 @@ Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng th
 
 ## 7. Bộ 10 câu hỏi vấn đáp tủ (Dạng BẢNG Song ngữ Anh - Việt)
 
-| # | Câu hỏi (VI / EN) | Hiểu nhanh (Tiếng Việt) | Trả lời ngắn bằng tiếng Anh (Đọc thẳng) |
+| # | Câu hỏi (VI / EN) | Hiểu nhanh (1 câu tiếng Việt) | Trả lời tiếng Anh ngắn, dễ đọc |
 | :--- | :--- | :--- | :--- |
-| 1 | Vì sao `Rooms` không lưu thẳng giá và tên hạng phòng?<br>*Why separate `RoomTypes` from `Rooms`?* | Bỏ lặp dữ liệu ở 20 phòng và bỏ phụ thuộc bắc cầu, đạt chuẩn 3NF. | Extracting `RoomTypes` removes transitive dependencies from `Rooms` and eliminates price duplication across 20 rooms for 3NF. |
-| 2 | Vì sao trong `Q08` phải dùng `SUM(CASE WHEN ...)`?<br>*Why use `SUM(CASE WHEN ...)` in `Q08`?* | Lọc ở `WHERE` sẽ làm mất phòng đang ở và sai tổng số phòng/giá tầng. | Filtering `Available` inside `WHERE` would drop occupied rooms and corrupt total floor counts and average rates. |
-| 3 | Vì sao `Q03` đặt `b.Status <> N'Cancelled'` trong `ON`?<br>*Why put `b.Status <> N'Cancelled'` in `ON`?* | Đặt ở `WHERE` làm mất 2 phòng 0 đơn (`404`, `405`). | Putting it in `WHERE` turns the `LEFT JOIN` into an `INNER JOIN`, dropping rooms `404` and `405` that have zero valid bookings. |
-| 4 | Vì sao `fn_CalculateNights` ép tối thiểu bằng `1`?<br>*Why enforce a minimum of 1 night?* | Nghiệp vụ tính tối thiểu 1 đêm và không nhân tiền phòng với `0`. | It prevents multiplying nightly rates by zero on same-day stays, following standard hotel billing rules. |
-| 5 | Admin khóa `IsActive = 0` thì nhân viên bị đá ra ngay không?<br>*Does deactivating a user revoke their active session?* | Có, `requireLogin` kiểm tra lại `IsActive` trong DB ở mọi request. | Yes. `requireLogin` re-checks `IsActive` in SQL Server on every request, destroys disabled sessions, and returns HTTP `401`. |
-| 6 | Chặn sửa sai phòng đang có khách thế nào?<br>*How do you protect active occupied rooms from wrong edits?* | API kiểm tra đơn `CheckedIn` gắn phòng và trả `409 Conflict`. | Room status/type endpoints check for active `CheckedIn` bookings and return HTTP `409 Conflict` on invalid transitions or capacity cuts. |
-| 7 | Hệ thống chống SQL Injection ra sao?<br>*How does the backend prevent SQL Injection?* | Mọi giá trị lọc bind qua `.input()`, còn `ORDER BY` chọn qua danh sách trắng `SORT_MAP`. | All filter values bind through `mssql` `.input()` parameters, while dynamic `ORDER BY` columns map through strict allowlists. |
-| 8 | Vì sao giữ nguyên 8 bảng mà không tách thêm bảng `Payments`?<br>*Why keep 8 tables instead of adding a `Payments` table?* | Quy mô 20 phòng thanh toán 1 lần lúc Check-out nên lưu trên `Bookings` tránh phân mảnh. | Single-checkout settlement fits cleanly on `Bookings`; a `Payments` table is planned if partial deposits are added later. |
-| 9 | **Hỏi chéo (Đăng/Tiến Anh):** Kiểm tra hộ chiếu và sức chứa phòng thế nào?<br>*How do you validate passports and guest capacity?* | Hộ chiếu dùng `COLLATE Latin1_General_BIN2`, sức chứa chặn 3 tầng gồm Trigger `SUM(MaxGuests)`. | Passport rules use `Latin1_General_BIN2` binary checks, while API batch inserts and triggers verify `GuestCount <= total MaxGuests`. |
-| 10 | **Hỏi chéo (Bách):** Vì sao doanh thu là `500.905.000` mà không bị nhân đôi?<br>*How does reporting avoid double-counting rooms and services?* | `vw_RevenueSummary` tách 2 CTE `RoomAgg` + `ServiceAgg` và trừ 3 đơn hủy. | `vw_RevenueSummary` aggregates rooms and services in two independent CTEs before joining and excludes the 3 cancelled bookings. |
+| 1 | Vì sao `Rooms` không lưu thẳng giá và tên hạng phòng?<br>*Why separate `RoomTypes` from `Rooms`?* | Tách bảng để không lặp giá ở 20 phòng, sửa giá 1 chỗ là xong (đạt 3NF). | We separate RoomTypes to avoid repeating prices across 20 rooms and follow 3NF. |
+| 2 | Vì sao trong `Q08` phải dùng `SUM(CASE WHEN ...)`?<br>*Why use `SUM(CASE WHEN ...)` in `Q08`?* | Nếu lọc `Available` ở `WHERE` sẽ mất phòng đang ở, làm sai tổng số phòng và giá tầng. | Filtering Available in WHERE drops occupied rooms and makes floor totals wrong. |
+| 3 | Vì sao `Q03` đặt `b.Status <> N'Cancelled'` trong `ON`?<br>*Why put `b.Status <> N'Cancelled'` in `ON`?* | Đưa xuống `WHERE` sẽ biến thành `INNER JOIN` và làm mất 2 phòng `404`, `405` có 0 đơn. | Moving it to WHERE turns LEFT JOIN into INNER JOIN and hides rooms 404 and 405. |
+| 4 | Vì sao `fn_CalculateNights` ép tối thiểu bằng `1`?<br>*Why enforce a minimum of 1 night?* | Khách ở trong ngày vẫn tính tối thiểu 1 đêm, tránh nhân tiền phòng với 0. | It enforces at least one night so same-day stays never multiply room rates by zero. |
+| 5 | Admin khóa `IsActive = 0` thì nhân viên bị đá ra ngay không?<br>*Does deactivating a user revoke their active session?* | Có, `requireLogin` kiểm tra lại DB ở mọi request nên khóa xong là đá ra (`401`) ngay. | Yes. Every API request checks IsActive in SQL Server and logs locked users out with 401. |
+| 6 | Chặn sửa sai phòng đang có khách thế nào?<br>*How do you protect occupied rooms from wrong edits?* | API kiểm tra phòng có đơn `CheckedIn` hay không, nếu sửa sai hoặc hạ chỗ sẽ chặn `409`. | Room APIs check active CheckedIn bookings and return 409 Conflict on invalid edits. |
+| 7 | Hệ thống chống SQL Injection ra sao?<br>*How does the backend prevent SQL Injection?* | Giá trị nhập truyền qua `.input(...)`, còn cột sắp xếp `ORDER BY` chọn từ danh sách trắng. | We pass all inputs with .input() parameters and check ORDER BY columns against an allowlist. |
+| 8 | Vì sao giữ nguyên 8 bảng mà không tách thêm bảng `Payments`?<br>*Why keep 8 tables instead of adding a `Payments` table?* | Khách sạn 20 phòng thu tiền 1 lần lúc Check-out nên lưu trên `Bookings` cho gọn. | Guests pay once at check-out, so storing payment on Bookings keeps our 8 tables simple. |
+| 9 | **Hỏi chéo (Đăng/Tiến Anh):** Kiểm tra hộ chiếu và sức chứa thế nào?<br>*How do you validate passports and guest capacity?* | Hộ chiếu kiểm tra ký tự không dấu bằng `BIN2`; sức chứa chặn ở web, API và Trigger SQL. | Passports use BIN2 character checks, and capacity is checked on the UI, API, and SQL triggers. |
+| 10 | **Hỏi chéo (Bách):** Vì sao doanh thu là `500.905.000` mà không bị nhân đôi?<br>*How does reporting avoid double-counting rooms and services?* | `vw_RevenueSummary` tách riêng 2 CTE tiền phòng và tiền dịch vụ, rồi bỏ 3 đơn hủy. | Two CTEs sum rooms and services separately, and we exclude the 3 cancelled bookings. |
 
 **3 câu "chữa cháy" bằng tiếng Anh khi bị bí:**
-- *Khi quên chi tiết phần bạn khác làm:* `"That module was implemented by my teammate; let me highlight how it connects to our main Bookings table."`
-- *Khi muốn mở code/SQL ra nhìn rồi mới trả lời:* `"May I open the exact SQL script / live UI on screen so I can show you line by line?"`
-- *Khi nghe chưa rõ câu hỏi:* `"Could you please repeat that part? Do you mean the SQL constraint or the API validation?"`
+- *Khi quên chi tiết phần bạn khác làm:* `"My teammate built that module. Let me show how it links to our Bookings table."`
+- *Khi muốn mở code/SQL ra nhìn rồi mới trả lời:* `"May I open the SQL file on screen to show you line by line?"`
+- *Khi nghe chưa rõ câu hỏi:* `"Sorry, could you repeat that? Are you asking about the SQL rule or the API check?"`
