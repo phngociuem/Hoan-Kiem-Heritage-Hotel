@@ -34,34 +34,34 @@ Bấm chuyển slide đều tay và đọc câu nối tiếng Anh ngắn để n
 ### Giai đoạn 2 (Phút 4:00 - 10:00): Demo trực tiếp 6 phút (4 người x 1,5 phút)
 
 #### Phút 4:00 - 5:30: Nguyễn Ngọc Minh (Phần 1: Kiến trúc, Phân quyền, Phòng & Dashboard)
-1. Mở `/login.html`: giải thích ngắn kiến trúc 8 bảng 3NF, T-SQL thuần qua `mssql` (không dùng ORM), `bcryptjs` + `session.regenerate` và bộ thư viện Bootstrap/Chart.js đóng gói offline trong `public/vendor/`.
-2. Bấm điền nhanh `admin` / `Admin@123`, vào `/dashboard.html`: chỉ sơ đồ phòng 4 tầng (`Available`, `Occupied` hiện tên khách + nút `Đơn / DV`, `Hóa đơn`), đơn `Nhận hôm nay`/`Trả hôm nay` và biểu đồ 6 tháng.
-3. Vào `/rooms.html`: chuyển qua lại **Sơ đồ tầng** và **Dạng bảng**, mở modal **Hạng phòng** chỉ rõ `AreaSqm` (m²) và `BedSummary`.
-4. Vào `/users.html` (chỉ Admin thấy trên menu): giới thiệu chức năng khóa tài khoản (`IsActive = 0` thu hồi phiên tức thì) và đăng nhập nhanh thử `letan1` / `Staff@123` để chứng minh `/reports.html`, `/users.html`, `/backup.html` bị ẩn và chặn `403`. *(Sau đó đăng nhập lại `admin` cho các bạn sau demo).*
+1. Mở `/login.html`: giải thích ngắn kiến trúc 8 bảng 3NF, T-SQL thuần qua `mssql` (không dùng ORM), `bcryptjs` + `session.regenerate` và bộ thư viện Bootstrap/Chart.js đóng gói offline trong `public/vendor/`. Bấm nút **`Quản lý (admin)`** rồi bấm **`Đăng nhập vào quầy lễ tân`**.
+2. Trên `/dashboard.html`: chỉ sơ đồ phòng 4 tầng (`Available`, `Occupied` hiện tên khách kèm nút **`Đơn / DV`**, **`Hóa đơn`**), bảng **`Khách đang lưu trú & Đơn sắp nhận`** (đúng ngày `09/12/2026`, dòng `HK2026-0039` hiện nhãn **`Nhận hôm nay`**), và biểu đồ **Doanh thu 6 tháng gần nhất**.
+3. Bấm menu trái **`Phòng & Hạng phòng`** (`/rooms.html`): chuyển qua lại giữa **`Sơ đồ tầng`** và **`Dạng bảng`**, bấm nút **`Quản lý Hạng phòng`** để chỉ rõ `AreaSqm` (m²) và `BedSummary`.
+4. Bấm menu trái **`Nhân viên & Tài khoản`** (`/users.html`, chỉ Admin thấy): giới thiệu nút **`Khóa`** (`IsActive = 0` thu hồi phiên tức thì). Bấm **`Đăng xuất`** ở góc dưới thanh menu trái, bấm **`Lễ tân (letan1)`** rồi **`Đăng nhập vào quầy lễ tân`** để chứng minh cả nhóm menu **`Quản trị & Tài chính`** biến mất, biểu đồ doanh thu trên Dashboard đổi sang **`Công suất & Buồng phòng cần xử lý`**, và API Admin chặn `403`. Xong bấm **`Đăng xuất`** rồi đăng nhập lại bằng **`Quản lý (admin)`** cho Đăng demo tiếp.
 
 #### Phút 5:30 - 7:00: Ngô Hải Đăng (Phần 2: Khách hàng quốc tế & Dịch vụ)
-1. Mở `/customers.html`:
-   - Bấm qua 5 chip lọc phân khúc (`Tất cả khách` 25, `Khách quốc tế` 4, `Khách Việt Nam` 21, `Khách thân thiết VIP` 15, `Chưa đặt phòng` 3), hoặc gõ `Nhật` / `Passport` để lọc 4 khách quốc tế.
-   - Bấm **+ Thêm khách hàng**, đổi loại giấy tờ giữa `CCCD` (12 số), `CMND` (9 số) và `Passport` (6-15 ký tự) để minh họa nhãn và ràng buộc `CK_Customers_IdentityFormat` đồng bộ xuống SQL Server.
-   - Bấm **Chi tiết** của 1 khách VIP để xem tổng chi tiêu (tính từ `vw_CustomerServiceProfile`), lịch sử đặt kèm nguồn đặt, phương thức thanh toán và nút **+ Đặt phòng cho khách này**.
-2. Mở `/services.html`: bấm lọc theo 5 nhóm dịch vụ (`Ăn uống`, `Vận chuyển`, `Giặt là`, `Spa & Thư giãn`, `Tour & Tiện ích`) và nhắc quyền xem (`Staff`) vs sửa (`Admin`).
+1. Bấm menu trái **`Khách hàng`** (`/customers.html`):
+   - Bấm qua 5 chip lọc phân khúc (`Tất cả khách` 25, `Khách quốc tế` 4, `Khách Việt Nam` 21, `Khách thân thiết VIP` 15, `Chưa đặt phòng` 3). Gõ **`Nhật`** (hoặc **`Pháp`**) vào ô tìm kiếm rồi bấm **`Tìm kiếm`** để lọc theo quốc tịch (lưu ý không gõ chữ `Passport` vì ô tìm kiếm tìm theo Tên, SĐT, Số giấy tờ, Quốc tịch chứ không tìm tên cột `IdType`). Nhớ phân biệt chip `Khách thân thiết VIP` (`15` khách: `>= 3` đơn hoặc `>= 10` triệu) với `Q04` (`11` khách: `>= 2` đơn và `>= 5` triệu).
+   - Bấm **`+ Thêm khách hàng`**, đổi loại giấy tờ giữa `CCCD` (12 số), `CMND` (9 số) và `Passport` (6-15 ký tự) để minh họa nhãn và ràng buộc `CK_Customers_IdentityFormat` đồng bộ xuống SQL Server (xong đóng hộp thoại).
+   - Bấm **`Chi tiết`** của 1 khách VIP để xem tổng chi tiêu (`vw_CustomerServiceProfile`), lịch sử đặt phòng kèm nguồn đặt/thanh toán và nút **`+ Đặt phòng cho khách này`**.
+2. Bấm menu trái **`Dịch vụ`** (`/services.html`): bấm lọc qua 5 chip nhóm dịch vụ (`Ăn uống`, `Vận chuyển`, `Giặt là`, `Spa & Thư giãn`, `Tour & Tiện ích`) và nhắc quyền xem (`Staff`) với quyền sửa giá (`Admin`).
 
 #### Phút 7:00 - 8:30: Nguyễn Tiến Anh (Phần 3: Đặt phòng Master-Detail, Walk-in & Housekeeping)
-1. Từ `/rooms.html` (hoặc `/dashboard.html`), bấm **+ Đặt phòng** ngay trên một ô phòng `Available` để mở sẵn `/booking-form.html?roomId=...`.
+1. Từ menu trái **`Phòng & Hạng phòng`** (`/rooms.html`), bấm **`+ Đặt phòng`** ngay trên **Phòng `101`** (góc trên trái, `Available`, `MaxGuests = 2`; tránh `303`, `305`, `401` vì đã có đơn đặt trước `HK2026-0038`/`0039` trong tháng 12, và tránh `404`/`405` để giữ sạch cho `Q11`) để mở sẵn `/booking-form.html?roomId=...`.
 2. Trên `/booking-form.html`:
-   - Dùng ô tìm nhanh khách hàng hoặc bấm **+ Thêm khách mới** ngay trong form.
-   - Nhập `GuestCount` lớn hơn tổng `MaxGuests` của phòng đang chọn để thấy cảnh báo sức chứa 3 tầng (Frontend, Backend `src/routes/bookings.js`, Trigger SQL Server).
-   - Chọn `BookingSource` (`WalkIn`), thêm 1 dịch vụ và bấm **Lưu & Check-in ngay** (giải thích `sql.Transaction`, `CheckedInAt`, phòng sang `Occupied` và Trigger tự tính `TotalAmount`).
-3. Sang `/bookings.html`: bấm **Check-out** trên đơn vừa nhận, chọn phương thức `Transfer`, rồi mở lại `/rooms.html` chứng minh phòng tự chuyển sang `Cleaning`, bấm **Đã dọn xong** trả về `Available`.
+   - Giữ nguyên `Ngày nhận phòng` là hôm nay để nút **`Lưu & Check-in ngay`** sáng; chỉ ô tìm nhanh khách hàng hoặc nút **`+ Thêm khách mới`**, rồi chọn 1 khách.
+   - Thử nhập `Số lượng khách` = `3` (vượt `MaxGuests = 2`) để badge góc trên phải chuyển đỏ **`3 khách / 2 sức chứa tối đa`** minh họa chặn sức chứa 3 tầng (`Frontend`, `Backend src/routes/bookings.js`, Trigger SQL Server), sau đó hạ lại về `2`.
+   - Giữ `Nguồn đặt phòng` là **`Trực tiếp (Walk-in)`**, bấm **`+ Thêm dịch vụ`** chọn 1 dịch vụ và bấm **`Lưu & Check-in ngay`** (giải thích `sql.Transaction`, `CheckedInAt`, phòng `101` chuyển sang `Occupied` và Trigger tự tính `TotalAmount`).
+3. Sang menu trái **`Đặt phòng & Check-in`** (`/bookings.html`): bấm **`Check-out`** trên đơn vừa nhận, chọn **`Chuyển khoản / VietQR`** (`Transfer`) rồi bấm **`Xác nhận Check-out`**. Mở lại **`Phòng & Hạng phòng`** (`/rooms.html`) thấy Phòng `101` đã chuyển màu **`Đang dọn`** (`Cleaning`), bấm **`Đã dọn xong`** trả về `Available`.
 
 #### Phút 8:30 - 10:00: Quách Lê Việt Bách (Phần 4: Báo cáo CTE, Hóa đơn VietQR, Backup & Test)
-1. Mở `/reports.html`:
-   - Xem biểu đồ Chart.js (`beginAtZero: true`) và tổng `500.905.000 VNĐ` trên 37 đơn hợp lệ, bảng Top N.
-   - Mở Tab `3. Kênh đặt, Thanh toán & Dịch vụ` (`GET /api/reports/insights`) rồi bấm **Xuất CSV** (có UTF-8 BOM nên mở Excel không lỗi font).
-2. Mở `/invoice.html`:
-   - Mở đơn chưa thanh toán `HK2026-0040` (`19.800.000 VNĐ`) để chỉ mã VietQR động tự sinh theo số tiền và mã đơn.
-   - Mở đơn đã thanh toán `HK2026-0035` để cho thấy mã QR tự ẩn, hiện nhãn `Đã thanh toán` kèm `CheckedOutAt` và `PaymentMethod`, rồi bấm **In / Lưu PDF**.
-3. Mở `/backup.html`: tạo nhanh 1 bản `.bak`, giải thích cơ chế `master` + `SINGLE_USER` + `resetPool()`; chuyển sang terminal chỉ kết quả `npm.cmd test` đạt `16/16` nhóm PASS.
+1. Mở menu trái **`Báo cáo doanh thu`** (`/reports.html`):
+   - Trên Tab **`1. Báo cáo doanh thu & Biểu đồ`**, chỉ biểu đồ Chart.js (`beginAtZero: true`) và tổng `38` đơn (`37` đơn gốc = `500.905.000 VNĐ` cộng đúng `1` đơn Tiến Anh vừa Check-out trực tiếp, chứng minh báo cáo cập nhật thời gian thực từ SQL Server).
+   - Lướt nhanh Tab **`2. Top hạng phòng & Khách hàng`**, mở Tab **`3. Kênh đặt, Thanh toán & Dịch vụ`** (`GET /api/reports/insights`) rồi bấm nút góc trên phải **`Xuất CSV (Excel)`** (có UTF-8 BOM nên mở Excel không lỗi font).
+2. Mở menu trái **`Hóa đơn khách`** (`/invoice.html`):
+   - Dùng ô **`Chọn đơn:`** trên thanh tiêu đề (vì `HK2026-0040` ở trạng thái `Confirmed` nên không có nút `Hóa đơn` bên `/bookings.html`), chọn **`HK2026-0040`** (`19.800.000 VNĐ`) để chỉ mã VietQR động tự sinh theo số tiền và mã đơn (nếu phòng mất Wi-Fi sẽ tự hiện khung `VietQR Offline`).
+   - Đổi ô **`Chọn đơn:`** sang **`HK2026-0035`** để thấy mã QR tự ẩn và hiện nhãn **`Đã thanh toán (Chuyển khoản VietQR)`** kèm `CheckedOutAt`, rồi bấm **`In / Lưu PDF`**.
+3. Mở menu trái **`Sao lưu & Khôi phục`** (`/backup.html`): bấm **`+ Tạo bản sao lưu`**, giải thích cơ chế `master` + `SINGLE_USER` + `resetPool()` (nút **`Khôi phục`** có hộp thoại xác nhận 2 bước); chuyển sang terminal chỉ kết quả `npm.cmd test` đạt `16/16` nhóm PASS.
 
 ## 2. Bộ 13 câu hỏi vấn đáp và gợi ý trả lời
 

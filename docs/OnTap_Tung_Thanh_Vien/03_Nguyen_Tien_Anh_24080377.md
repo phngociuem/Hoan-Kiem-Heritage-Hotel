@@ -13,7 +13,7 @@ Vai trò: Thành viên Phần 3 (`01_part3_bookings.sql`, 4 Set-Based Triggers, 
 **Checklist 5 phút trước giờ G:**
 1. Phối hợp cả nhóm bật SQL Server, chạy `reset-db.bat` và xác nhận `npm.cmd test` đạt `16/16` PASS.
 2. Mở sẵn Chrome tại `http://localhost:3000` (đã login `admin`) và `docs/g2_slide.pdf` toàn màn hình.
-3. Chú ý lúc Đăng demo xong tại `/customers.html`, Tiến Anh nhận máy chuyển sang `/rooms.html` bấm `+ Đặt phòng`.
+3. Chú ý lúc Đăng demo xong tại menu **`Dịch vụ`** (`/services.html`), Tiến Anh nhận máy bấm menu trái **`Phòng & Hạng phòng`** (`/rooms.html`) và bấm **`+ Đặt phòng`** ngay trên **Phòng `101`**.
 
 ---
 
@@ -135,9 +135,9 @@ Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14** (tổng thời gi
 
 ## 6. Kịch bản Demo trực tiếp (Phút 7:00 - 8:30, đồng bộ kịch bản nhóm)
 
-1. Từ `/rooms.html` (hoặc `/dashboard.html`), bấm **+ Đặt phòng** ngay trên một ô phòng `Available` để sang `/booking-form.html?roomId=...`.
-2. Trên `/booking-form.html`: Chỉ ô tìm nhanh hoặc nút **+ Thêm khách mới** tại chỗ; thử nhập `GuestCount` vượt `MaxGuests` để hiện cảnh báo 3 tầng; chọn `BookingSource` (`WalkIn`), thêm 1 dịch vụ và bấm **Lưu & Check-in ngay** (giải thích `sql.Transaction`, `CheckedInAt`, `Occupied`, Trigger cộng tiền).
-3. Sang `/bookings.html`: Bấm **Check-out** trên đơn vừa nhận, chọn phương thức `Transfer`, rồi quay lại `/rooms.html` cho thấy phòng đã sang màu `Cleaning`, bấm **Đã dọn xong** trả về `Available`. *(Xong chuyển mic sang Bách mở `/reports.html`).*
+1. Từ menu trái **`Phòng & Hạng phòng`** (`/rooms.html`), bấm **`+ Đặt phòng`** ngay trên **Phòng `101`** (góc trên trái, `Available`, `MaxGuests = 2`; tránh `303`, `305`, `401` vì đã có đơn đặt trước `HK2026-0038`/`0039` trong tháng 12, và tránh `404`/`405` để giữ sạch cho `Q11`) để sang `/booking-form.html?roomId=...`.
+2. Trên `/booking-form.html`: Giữ nguyên `Ngày nhận phòng` là hôm nay để nút **`Lưu & Check-in ngay`** sáng; chỉ ô tìm nhanh khách hàng hoặc nút **`+ Thêm khách mới`**, rồi chọn 1 khách. Thử nhập `Số lượng khách` = `3` (vượt `MaxGuests = 2`) để badge góc trên phải chuyển đỏ **`3 khách / 2 sức chứa tối đa`** minh họa chặn sức chứa 3 tầng, rồi hạ lại về `2`. Giữ `Nguồn đặt phòng` là **`Trực tiếp (Walk-in)`**, bấm **`+ Thêm dịch vụ`** chọn 1 dịch vụ và bấm **`Lưu & Check-in ngay`** (giải thích `sql.Transaction`, `CheckedInAt`, `Occupied`, Trigger cộng tiền).
+3. Sang menu trái **`Đặt phòng & Check-in`** (`/bookings.html`): Bấm **`Check-out`** trên đơn vừa nhận, chọn **`Chuyển khoản / VietQR`** (`Transfer`) rồi bấm **`Xác nhận Check-out`**. Quay lại **`Phòng & Hạng phòng`** (`/rooms.html`) thấy Phòng `101` đã sang màu **`Đang dọn`** (`Cleaning`), bấm **`Đã dọn xong`** trả về `Available`. *(Xong chuyển mic sang Bách mở **`Báo cáo doanh thu`** `/reports.html`).*
 
 ---
 

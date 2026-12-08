@@ -128,10 +128,10 @@ Bạn phụ trách **4 slide: Slide 1, Slide 2, Slide 5 và Slide 9** (tổng th
 
 ## 6. Kịch bản Demo trực tiếp (Phút 4:00 - 5:30, đồng bộ kịch bản nhóm)
 
-1. Vào `/login.html`: Nói ngắn gọn T-SQL thuần qua `mssql` (không ORM), `bcryptjs` + `session.regenerate` và `public/vendor/` chạy offline. Bấm điền nhanh `admin` / `Admin@123`.
-2. Trên `/dashboard.html`: Chỉ sơ đồ phòng 4 tầng (`Occupied` hiện tên khách + nút `Đơn / DV`, `Hóa đơn`), danh sách `Nhận hôm nay`/`Trả hôm nay` và biểu đồ 6 tháng.
-3. Vào `/rooms.html`: Bấm chuyển giữa **Sơ đồ tầng** và **Dạng bảng**, mở modal **Hạng phòng** chỉ rõ `AreaSqm` và `BedSummary`.
-4. Vào `/users.html`: Chỉ tính năng khóa tài khoản (`IsActive = 0`), rồi thử đăng nhập nhanh `letan1` / `Staff@123` chứng minh menu ẩn và API Admin chặn `403`, xong đăng nhập lại `admin` cho Đăng demo tiếp.
+1. Mở `/login.html`: Nói ngắn gọn T-SQL thuần qua `mssql` (không ORM), `bcryptjs` + `session.regenerate` và `public/vendor/` chạy offline. Bấm **`Quản lý (admin)`** rồi bấm **`Đăng nhập vào quầy lễ tân`**.
+2. Trên `/dashboard.html`: Chỉ sơ đồ phòng 4 tầng (`Available`, `Occupied` hiện tên khách + nút **`Đơn / DV`**, **`Hóa đơn`**), bảng **`Khách đang lưu trú & Đơn sắp nhận`** (đúng ngày `09/12/2026`, dòng `HK2026-0039` hiện nhãn **`Nhận hôm nay`**), và biểu đồ **Doanh thu 6 tháng gần nhất**.
+3. Bấm menu trái **`Phòng & Hạng phòng`** (`/rooms.html`): Chuyển giữa **`Sơ đồ tầng`** và **`Dạng bảng`**, bấm nút **`Quản lý Hạng phòng`** chỉ rõ `AreaSqm` (m²) và `BedSummary`.
+4. Bấm menu trái **`Nhân viên & Tài khoản`** (`/users.html`): Chỉ nút **`Khóa`** (`IsActive = 0`). Bấm **`Đăng xuất`** ở góc dưới thanh menu trái, bấm **`Lễ tân (letan1)`** rồi **`Đăng nhập vào quầy lễ tân`** chứng minh nhóm menu **`Quản trị & Tài chính`** biến mất, biểu đồ doanh thu đổi sang **`Công suất & Buồng phòng cần xử lý`**, và API Admin chặn `403`. Xong bấm **`Đăng xuất`** và đăng nhập lại bằng **`Quản lý (admin)`** cho Đăng demo tiếp.
 
 ---
 

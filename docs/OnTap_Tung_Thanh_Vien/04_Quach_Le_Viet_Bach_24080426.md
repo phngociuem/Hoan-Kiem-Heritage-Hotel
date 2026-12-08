@@ -131,9 +131,9 @@ Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12** (tổng thời gia
 
 ## 6. Kịch bản Demo trực tiếp (Phút 8:30 - 10:00, đồng bộ kịch bản nhóm)
 
-1. Mở `/reports.html`: Chỉ biểu đồ Chart.js (`beginAtZero: true`), tổng `500.905.000 VNĐ` trên 37 đơn, bảng Top N; chuyển sang Tab 3 Insights rồi bấm **Xuất CSV** (giải thích UTF-8 BOM cho Excel).
-2. Mở `/invoice.html`: Mở trước đơn chưa thanh toán `HK2026-0040` (`19.800.000đ`) để thấy mã VietQR tự sinh, sau đó mở đơn đã thanh toán `HK2026-0035` để thấy QR ẩn và hiện nhãn `Đã thanh toán`, bấm **In / Lưu PDF**.
-3. Mở `/backup.html`: Tạo nhanh 1 bản `.bak`, nhắc lại `master` + `SINGLE_USER` + `resetPool()`, rồi chuyển sang terminal chỉ kết quả `npm.cmd test` xanh `16/16` nhóm PASS.
+1. Mở menu trái **`Báo cáo doanh thu`** (`/reports.html`): Trên Tab **`1. Báo cáo doanh thu & Biểu đồ`**, chỉ biểu đồ Chart.js (`beginAtZero: true`) và tổng `38` đơn (`37` đơn gốc = `500.905.000 VNĐ` cộng đúng `1` đơn Tiến Anh vừa Check-out trực tiếp, chứng minh báo cáo cập nhật thời gian thực từ SQL Server). Lướt nhanh Tab **`2. Top hạng phòng & Khách hàng`**, mở Tab **`3. Kênh đặt, Thanh toán & Dịch vụ`** (`GET /api/reports/insights`), rồi bấm nút góc trên phải **`Xuất CSV (Excel)`** (giải thích UTF-8 BOM cho Excel).
+2. Mở menu trái **`Hóa đơn khách`** (`/invoice.html`): Dùng ô **`Chọn đơn:`** trên thanh tiêu đề (vì `HK2026-0040` ở trạng thái `Confirmed` nên không có nút `Hóa đơn` bên `/bookings.html`), chọn **`HK2026-0040`** (`19.800.000 VNĐ`) để thấy mã VietQR tự sinh (nếu phòng mất Wi-Fi sẽ tự hiện khung `VietQR Offline`), sau đó đổi ô **`Chọn đơn:`** sang **`HK2026-0035`** để thấy mã QR tự ẩn và hiện nhãn **`Đã thanh toán (Chuyển khoản VietQR)`** kèm `CheckedOutAt`, bấm **`In / Lưu PDF`**.
+3. Mở menu trái **`Sao lưu & Khôi phục`** (`/backup.html`): Bấm **`+ Tạo bản sao lưu`**, nhắc lại `master` + `SINGLE_USER` + `resetPool()` (nút **`Khôi phục`** có hộp thoại xác nhận 2 bước), rồi chuyển sang terminal chỉ kết quả `npm.cmd test` xanh `16/16` nhóm PASS.
 
 ---
 
