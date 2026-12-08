@@ -1,86 +1,125 @@
 # Tài liệu Ôn tập Bảo vệ: Quách Lê Việt Bách (`24080426`)
 
-Phạm vi chính: Phần 4 (Sơ đồ ERD 8 bảng, Views và Stored Procedure báo cáo doanh thu, biểu đồ Chart.js, xuất CSV UTF-8 BOM, Hóa đơn A4 VietQR, Sao lưu & Khôi phục `.bak`).
+Vai trò: Thành viên Phần 4 (Sơ đồ ERD 8 bảng, Views và Stored Procedure báo cáo doanh thu, Biểu đồ Chart.js, Xuất CSV mở được tiếng Việt trên Excel, Hóa đơn A4 VietQR, Sao lưu & Khôi phục `.bak` và Báo cáo kiểm thử tự động).
 
 ---
 
-## 1. Các file phụ trách
-- **SQL & ERD**: `docs/ERD.png`, `database/02_views_reports.sql` (`vw_BookingInvoiceDetail`, `vw_RevenueSummary`, `sp_GetRevenueReport`), `database/04_queries_bach.sql` (`Q04`, `Q05`, `Q09`).
-- **Backend**: `src/routes/reports.js` (trừ `/api/reports/insights`), `src/routes/backup.js`.
-- **Frontend**: `public/reports.html`, `public/invoice.html`, `public/backup.html`.
+## 1. Nhớ nhanh trong 30 giây
+
+- **Bức tranh CSDL:** 8 bảng chuẩn 3NF, 59 cột, 7 khóa ngoại (bảng `Bookings` nằm ở trung tâm nối với `Users`, `Customers`, `BookingRooms` và `BookingServices`).
+- **Con số doanh thu chuẩn (bắt buộc nhớ để đối soát):**
+  - Tổng 40 đơn trong bảng `Bookings`: `508.055.000 VNĐ`, trong đó có **3 đơn hủy (`Cancelled`)** trị giá `7.150.000 VNĐ`.
+  - **Doanh thu hợp lệ báo cáo (37 đơn):** **`500.905.000 VNĐ`** (tiền phòng `418.050.000 VNĐ` chiếm `83,5%` + tiền dịch vụ `82.855.000 VNĐ` chiếm `16,5%`).
+  - Trong đó: Đã thu `393.685.000 VNĐ` (32 đơn), chưa thu `107.220.000 VNĐ` (5 đơn đang ở / đã xác nhận). Quý IV/2026 cao nhất (`212.910.000 VNĐ`), Tháng 11/2026 cao nhất (`95.250.000 VNĐ`).
+- **Phần Bách phụ trách:** Sơ đồ `docs/ERD.png`, file `database/02_views_reports.sql` (`vw_BookingInvoiceDetail`, `vw_RevenueSummary`, `sp_GetRevenueReport`), 3 câu truy vấn (`Q04`, `Q05`, `Q09`), trang `/reports.html`, `/invoice.html`, `/backup.html` và báo cáo kết quả `npm test`.
 
 ---
 
-## 2. Giải thích `database/02_views_reports.sql`
+## 2. Lời thuyết trình Slide của bạn (Song ngữ Anh - Việt để đọc thẳng)
 
-### 1) `dbo.vw_BookingInvoiceDetail`
-- Ghép `Bookings`, `Customers`, `Users` bằng `INNER JOIN`, liệt kê tường minh 25 cột (không dùng `SELECT *` để không lộ `PasswordHash`).
-- Cung cấp đủ dữ liệu cho trang in hóa đơn `/invoice.html`: số đêm (`fn_CalculateNights`), `IdType`, `IdentityNumber`, `Nationality`, `GuestCount`, `BookingSource`, `PaymentMethod`, `CheckedInAt`, `CheckedOutAt`.
+Bạn phụ trách **3 slide: Slide 4, Slide 8 và Slide 12**.
 
-### 2) `dbo.vw_RevenueSummary` (Dual CTE chống nhân bản ghi)
-- **Bẫy Fan-Out (nhân dòng)**: Nếu nối thẳng `Bookings` với `BookingRooms` (2 phòng) và `BookingServices` (3 dịch vụ), một đơn sẽ nở thành `2 × 3 = 6` dòng; khi `SUM(TotalAmount)` sẽ bị nhân sai lên 6 lần.
-- **Giải pháp 2 CTE độc lập**:
-  - `RoomAgg`: Gom `BookingRooms` theo `BookingID` (`RoomCount`, `NightlyRoomSum`).
-  - `ServiceAgg`: Gom `BookingServices` theo `BookingID` (`ServiceItemCount`, `ServiceQuantitySum`, `ServiceRevenue`).
-  - `LEFT JOIN` cả `RoomAgg` và `ServiceAgg` vào `Bookings` theo `BookingID`, lọc `WHERE b.Status <> N'Cancelled'`.
-- **Số liệu kiểm chứng**: 37 đơn hợp lệ đạt `500.905.000 VNĐ` (tiền phòng `418.050.000 VNĐ` chiếm `83,5%` + dịch vụ `82.855.000 VNĐ` chiếm `16,5%`). 3 đơn `Cancelled` (`7.150.000 VNĐ`) bị loại.
+### Slide 4: `3. 8-Table ERD (docs/ERD.png)`
 
-### 3) `dbo.sp_GetRevenueReport(@FromDate, @ToDate, @PeriodType, @RoomTypeID)`
-- Chuẩn hóa `@PeriodType` (`LOWER(LTRIM(RTRIM(...)))`), chỉ nhận `'day'`, `'month'`, `'quarter'`, `'year'`; sai thì `RAISERROR` mức 16 và `RETURN`.
-- Đọc từ `dbo.vw_RevenueSummary`, lọc `@FromDate`/`@ToDate` theo `CheckInDate`.
-- Khi lọc theo `@RoomTypeID`: Dùng `EXISTS (SELECT 1 FROM dbo.BookingRooms br INNER JOIN dbo.Rooms r ... WHERE br.BookingID = v.BookingID AND r.RoomTypeID = @RoomTypeID)` để không làm nhân dòng kết quả.
-- Tạo 2 cột kỳ: `PeriodKey` (dạng `2026-11`, `2026-Q4`) để `ORDER BY PeriodKey ASC` đúng thứ tự thời gian, và `PeriodLabel` (dạng `Tháng 11/2026`, `Quý 4/2026`) để hiển thị lên bảng và biểu đồ.
+**English Script (đọc to):**
+This is our 8-table Entity-Relationship Diagram with 59 columns and 7 foreign keys. The Bookings table sits at the center, connecting Users, Customers, BookingRooms, and BookingServices. Every primary key, foreign key, and the 9 operational columns marked with a star match our Data Dictionary and live SQL Server schema 100%.
 
----
+**Nghĩa tiếng Việt:**
+Đây là sơ đồ Thực thể - Liên kết gồm 8 bảng, 59 cột và 7 khóa ngoại của hệ thống. Bảng `Bookings` nằm ở vị trí trung tâm, kết nối tới `Users`, `Customers` và hai bảng chi tiết `BookingRooms`, `BookingServices`. Toàn bộ khóa chính, khóa ngoại cùng 9 cột mở rộng đánh dấu sao khớp 100% với Từ điển Dữ liệu và CSDL đang chạy trên SQL Server.
 
-## 3. Cách giải 3 câu truy vấn (`database/04_queries_bach.sql`)
+**Chỉ tay trên slide:**
+Chỉ vào bảng `Bookings` ở chính giữa hình ERD, rồi trỏ ra các đường nối tới `Customers`, `Users`, `BookingRooms -> Rooms -> RoomTypes` và `BookingServices -> Services`.
 
-| Câu | Kỹ thuật chính | Cách giải & Kết quả thực tế |
-| :--- | :--- | :--- |
-| **`Q04`** | `INNER JOIN` + `GROUP BY` + `HAVING` | Nối `Customers` với `Bookings`, lọc `WHERE b.Status <> N'Cancelled'`, `GROUP BY` theo khách, lọc `HAVING COUNT(b.BookingID) >= 2 AND SUM(b.TotalAmount) >= 5000000`. Sắp xếp `TotalSpending DESC, BookingCount DESC, c.CustomerID ASC`. Kết quả: 11 khách thân thiết (Phạm Thị Hương Giang dẫn đầu `65.000.000 VNĐ`). |
-| **`Q05`** | `GROUP BY` + `HAVING` trên View | Đọc `dbo.vw_RevenueSummary`, gom theo tháng (`YEAR`, `MONTH`, `CONVERT(VARCHAR(7), v.CheckInDate, 23)`), lọc `HAVING SUM(v.TotalAmount) > 20000000`. Kết quả: 8 tháng vượt 20 triệu (cao nhất Tháng 11/2026 đạt `95.250.000 VNĐ`). |
-| **`Q09`** | `SUM`, `COUNT`, `AVG` theo Quý | Đọc `dbo.vw_RevenueSummary`, dùng `DATEPART(QUARTER, v.CheckInDate)` gom thành 4 quý năm 2026. Tổng 4 quý: 37 đơn, `500.905.000 VNĐ` (Quý IV cao nhất `212.910.000 VNĐ` / 12 đơn). |
+### Slide 8: `7. Dual CTE Revenue Reports & .bak Backup`
 
----
+**English Script (đọc to):**
+For Part 4, I built the revenue views, stored procedure, A4 invoice, and backup module. In vw_RevenueSummary, I aggregate rooms and services inside two separate CTEs before joining with Bookings so multi-room bookings are never double-counted. Across 37 valid bookings, total revenue matches exactly at 500.905 million VND. CSV exports prepend a UTF-8 BOM for clean Excel display, and database restore connects to master with SINGLE_USER before resetting the Node.js connection pool.
 
-## 4. Backend, Hóa đơn VietQR, CSV & Backup/Restore (RBAC)
+**Nghĩa tiếng Việt:**
+Ở Phần 4, em phụ trách hệ thống báo cáo doanh thu, hóa đơn A4 và sao lưu phục hồi dữ liệu. Trong `vw_RevenueSummary`, em tách riêng phòng và dịch vụ thành hai bảng tạm CTE trước khi nối với `Bookings` để các đơn có nhiều phòng và nhiều dịch vụ không bao giờ bị nhân đôi tiền. Trên 37 đơn hợp lệ, doanh thu khớp tuyệt đối `500,905` triệu đồng. File CSV xuất ra có thêm mã UTF-8 BOM để mở Excel không lỗi font, còn chức năng khôi phục `.bak` chạy qua `master` với chế độ `SINGLE_USER` rồi gọi `resetPool()` làm mới kết nối cho Node.js.
 
-- **Báo cáo & Xuất CSV (`src/routes/reports.js`)**:
-  - `GET /api/reports/revenue`, `/top`, `/insights`, `/export/csv`: Đều gắn `requireLogin, requireAdmin` (`Staff` bị chặn `403`). Chặn `fromDate > toDate` trả `400`.
-  - Xuất CSV thêm **UTF-8 BOM (`\uFEFF`)** đầu file để Excel trên Windows mở đúng tiếng Việt có dấu, và dùng `escapeCsvCell` chống lỗi công thức Excel (`=`, `+`, `-`, `@`).
-  - `GET /api/reports/invoice/:id`: Cho phép cả `Admin` và `Staff` xem để in hóa đơn cho khách tại quầy.
-- **Hóa đơn A4 (`/invoice.html`)**: Đơn `Unpaid` (như `HK2026-0040`, `19.800.000 VNĐ`) tự sinh mã VietQR động kèm số tiền và mã đơn; đơn đã `Paid` ẩn khung QR thừa và hiển thị nhãn **Đã thanh toán** kèm `PaymentMethod` và `CheckedOutAt`.
-- **Sao lưu & Khôi phục (`src/routes/backup.js`)**:
-  - Cả 3 API (`/create`, `/list`, `/restore`) chỉ dành cho `Admin` (`Staff` nhận `403`).
-  - Chặn Path Traversal: Tên file phải khớp `^[a-zA-Z0-9_-]+\.bak$`, gửi `../evil.bak` trả ngay `400`.
-  - **Quy trình Restore**: Mở pool riêng tới `master`, chạy `ALTER DATABASE ... SET SINGLE_USER WITH ROLLBACK IMMEDIATE` -> `RESTORE DATABASE ... WITH REPLACE` -> `SET MULTI_USER` (đặt trong `try/finally` để không bị kẹt ở `SINGLE_USER`), sau đó gọi `await resetPool()` trong `src/config/db.js` để làm mới connection pool cho Express.
+**Chỉ tay trên slide:**
+Chỉ ảnh trang `/reports.html` bên trái (4 thẻ KPI và biểu đồ cột 12 tháng), sau đó chỉ ảnh `/backup.html` bên phải (khối tạo và phục hồi file `.bak`).
+
+### Slide 12: `11. Automated Testing (npm test)`
+
+**English Script (đọc to):**
+To verify quality automatically before defense, running npm test executes 16 test groups on a live SQL Server instance and an isolated server port. All 16 groups pass 100%, verifying JS and HTML syntax, 4-source revenue reconciliation at 500.905 million VND, SQL triggers, RBAC access blocks on 21 Admin endpoints, offline vendor bundles, HTTP 409 guards, and full Backup/Restore cycles.
+
+**Nghĩa tiếng Việt:**
+Để kiểm tra chất lượng tự động trước khi bảo vệ, lệnh `npm test` chạy 16 nhóm kiểm thử trên SQL Server thật và cổng kiểm thử riêng. Toàn bộ 16 nhóm đều đạt 100%, kiểm tra từ cú pháp code, đối soát doanh thu 4 nguồn khớp `500,905` triệu đồng, hoạt động của Trigger, phân quyền chặn `403` trên toàn bộ 21 route Admin, tài nguyên offline đến vòng lặp Sao lưu và Khôi phục dữ liệu.
+
+**Chỉ tay trên slide:**
+Chỉ vào thanh xanh `16 / 16 TEST GROUPS PASSED` ở phía trên và lướt qua 4 hàng của bảng tóm tắt kết quả.
 
 ---
 
-## 5. Kịch bản Demo (Phút 7:30 đến 10:00)
-1. Mở `/reports.html`: Chọn khoảng ngày / nhóm theo tháng xem biểu đồ Chart.js (trục Y bắt đầu từ `0`), bảng Top hạng phòng & khách hàng, mở Tab 3 Insights rồi bấm **Xuất CSV**.
-2. Mở `/invoice.html`: Mở trước 1 đơn `Unpaid` (`HK2026-0040`) để thấy mã VietQR động, sau đó mở 1 đơn `Paid` (`HK2026-0035`) để thấy nhãn xác nhận đã thanh toán và bấm **In / Lưu PDF**.
-3. Mở `/backup.html`: Tạo 1 bản `.bak`, giải thích cơ chế `master` + `SINGLE_USER` + `resetPool()`; cuối cùng chạy `npm.cmd test` cho thấy 16/16 nhóm đều đạt.
+## 3. Kiến thức cần học (Giải thích cho người chưa biết gì)
+
+### Các khái niệm cốt lõi (hiểu đơn giản)
+
+- **Bẫy nhân bản ghi (Fan-out) và cách giải Dual CTE trong `vw_RevenueSummary`:**
+  - Nếu bạn nối thẳng `Bookings` với 2 phòng và 3 dịch vụ trong cùng 1 câu `JOIN`, SQL sẽ ghép chéo thành `2 × 3 = 6` dòng. Nếu đem cộng `SUM(TotalAmount)`, tiền đơn đó bị nhân lên 6 lần.
+  - Cách làm chuẩn: Dùng 2 bảng tạm CTE riêng: `RoomAgg` cộng riêng tiền phòng theo `BookingID`, `ServiceAgg` cộng riêng tiền dịch vụ theo `BookingID`. Sau đó mới ghép vào `Bookings` và loại các đơn hủy (`Status <> N'Cancelled'`). Kết quả bảo đảm 1 đơn chỉ ra đúng 1 dòng.
+- **Thủ tục `sp_GetRevenueReport(@FromDate, @ToDate, @PeriodType, @RoomTypeID)`:**
+  - Chia doanh thu theo ngày (`day`), tháng (`month`), quý (`quarter`) hoặc năm (`year`).
+  - Khi lọc theo hạng phòng `@RoomTypeID`, thủ tục dùng `EXISTS` để kiểm tra đơn có chứa phòng thuộc hạng đó thay vì `JOIN` trực tiếp, nhờ vậy không làm nhân đôi dòng tổng hợp.
+- **Biểu đồ trung thực (`beginAtZero: true`) & Xuất CSV mở Excel không lỗi font:**
+  - Tất cả biểu đồ cột đều bắt trục tung từ số `0` để không bóp méo tỷ lệ chênh lệch giữa các tháng.
+  - File CSV chèn ký tự `\uFEFF` (UTF-8 BOM) ở đầu file để Excel trên Windows tự nhận tiếng Việt có dấu, đồng thời chặn công thức độc hại bắt đầu bằng `=`, `+`, `-`, `@`.
+- **Hóa đơn A4 VietQR (`/invoice.html`):** Đọc từ `vw_BookingInvoiceDetail` (không lấy `PasswordHash`). Đơn chưa trả tiền tự sinh mã QR Vietcombank đúng số tiền và mã đơn (ví dụ `HK2026-0040`, `19.800.000 VNĐ`), còn đơn đã `Paid` thì ẩn QR và hiện nhãn `Đã thanh toán`.
+- **Sao lưu & Khôi phục `.bak` (`src/routes/backup.js`):**
+  - Chỉ Admin mới dùng được; tên file `.bak` phải khớp `^[a-zA-Z0-9_-]+\.bak$` (chặn tên chứa `../` trả ngay `400`).
+  - Khi khôi phục: Mở kết nối riêng vào database hệ thống `master`, chạy `SET SINGLE_USER WITH ROLLBACK IMMEDIATE` để ngắt các kết nối cũ đang giữ DB, chạy `RESTORE DATABASE ... WITH REPLACE`, trả về `SET MULTI_USER` (đặt trong `finally` để không bao giờ bị kẹt khóa DB), cuối cùng gọi `resetPool()` để Node.js tạo kết nối mới hoàn toàn.
+
+### Bảng 3 câu truy vấn SQL bạn phụ trách (`database/04_queries_bach.sql`)
+
+| Câu | Đề bài hỏi gì | Cách làm 1 dòng dễ nhớ | Kết quả thực tế |
+| :--- | :--- | :--- | :--- |
+| **`Q04`** | Tìm khách hàng thân thiết (từ 2 đơn và chi từ 5 triệu trở lên) | Nối `Customers` với `Bookings` (loại `Cancelled`), `GROUP BY` theo khách và lọc `HAVING COUNT >= 2 AND SUM >= 5000000`. | Ra 11 khách hàng; chị Phạm Thị Hương Giang đứng đầu với `65.000.000 VNĐ`. |
+| **`Q05`** | Tìm các tháng có tổng doanh thu trên 20 triệu đồng | Đọc từ `vw_RevenueSummary`, gom nhóm theo tháng và năm, lọc `HAVING SUM(TotalAmount) > 20000000`. | Ra 8 tháng; Tháng 11/2026 cao nhất đạt `95.250.000 VNĐ`. |
+| **`Q09`** | Tổng hợp doanh thu theo 4 quý trong năm 2026 | Đọc từ `vw_RevenueSummary`, dùng `DATEPART(QUARTER, CheckInDate)` để gom theo Quý 1 đến Quý 4. | Tổng 4 quý là 37 đơn, `500.905.000 VNĐ` (Quý IV cao nhất `212.910.000 VNĐ`). |
 
 ---
 
-## 6. Kiến thức chéo của 3 thành viên còn lại (để trả lời khi bị hỏi chéo)
-- **Minh (Phần 1)**: `Users`, `RoomTypes`, `Rooms` (20 phòng), `fn_CalculateNights`, `vw_RoomOverview`, `Q08` (4 tầng), `Q03` (20 phòng), `Q11` (`404`, `405`), RBAC `requireLogin`/`requireAdmin` (`401`/`403`).
-- **Đăng (Phần 2)**: `Customers` (`IdType`, `Nationality`, `CK_Customers_IdentityFormat` dùng `Latin1_General_BIN2`, `UQ_Customers_Email WHERE Email IS NOT NULL`), `Services`, `vw_CustomerServiceProfile` (2 subquery `ba` + `sa`), `Q02` (66 dòng), `Q10` (ID 23..25), `Q12` (ID 17..18).
-- **Tiến Anh (Phần 3)**: `Bookings`, `BookingRooms`, `BookingServices`, `sp_RecalculateBookingTotal`, 4 Triggers set-based chống trùng lịch `A1 < B2 AND A2 > B1` và chặn quá sức chứa, `Q01` (59 dòng), `Q06` (13 phòng trống), `Q07` (10 khách chi vượt TB).
+## 4. Kịch bản Demo trực tiếp (Phút 7:30 đến 10:00)
+
+1. Mở `/reports.html`: Chọn lọc theo khoảng ngày và nhóm theo tháng để hiện biểu đồ cột Chart.js, xem bảng Top phòng/khách hàng, lướt sang Tab 3 Insights rồi bấm **Xuất CSV**.
+2. Mở `/invoice.html`: Mở trước đơn chưa thanh toán `HK2026-0040` để chỉ mã QR tự động sinh theo số tiền, rồi mở một đơn đã thanh toán để cho thấy nhãn xác nhận và nút **In / Lưu PDF**.
+3. Mở `/backup.html`: Tạo thử một bản sao lưu `.bak`, giải thích cơ chế `master` + `SINGLE_USER` + `resetPool()`; kết thúc bằng lệnh `npm.cmd test` trên terminal cho thấy 16/16 nhóm đều đạt.
 
 ---
 
-## 7. Câu hỏi vấn đáp thường gặp cho Bách
-1. **Vì sao `vw_RevenueSummary` phải tách 2 CTE `RoomAgg` và `ServiceAgg`?**
-   Nếu `JOIN` trực tiếp `Bookings` với cả `BookingRooms` và `BookingServices`, số dòng bị nhân theo tích Descartes `M × N`, làm `SUM(TotalAmount)` tăng sai nhiều lần.
-2. **Vì sao tổng `TotalAmount` 40 đơn trong bảng `Bookings` là `508.055.000 VNĐ`, còn báo cáo chỉ là `500.905.000 VNĐ`?**
-   Báo cáo loại 3 đơn `Cancelled` (tổng `7.150.000 VNĐ`) để không tính đơn hủy vào doanh thu.
-3. **Khi lọc `@RoomTypeID` trong `sp_GetRevenueReport`, đơn đặt 2 phòng khác hạng tính thế nào?**
-   `EXISTS` chọn đơn có ít nhất 1 phòng thuộc hạng đó và cộng doanh thu cả đơn (vì dịch vụ gắn ở cấp đơn); giao diện `/reports.html` có dòng ghi chú rõ quy ước này.
-4. **Vì sao biểu đồ cột trên Dashboard và Reports luôn đặt `beginAtZero: true`?**
-   Để giữ trung thực trực quan, không cắt gốc trục Y làm phóng đại chênh lệch doanh thu giữa các tháng.
-5. **Điều gì xảy ra nếu sau khi `RESTORE DATABASE` mà không gọi `resetPool()`?**
-   Các kết nối cũ trong `ConnectionPool` đã bị `SET SINGLE_USER WITH ROLLBACK IMMEDIATE` ngắt, các API tiếp theo sẽ bị lỗi socket đóng cho tới khi gọi `resetPool()` mở pool mới.
-6. **Nếu nhân viên `Staff` gõ thẳng URL `/reports.html` hoặc `/backup.html` thì sao?**
-   Trang HTML kiểm tra vai trò và hiển thị thông báo từ chối mà không gọi API; nếu cố gọi thẳng API `/api/reports/revenue` hay `/api/backup/list`, Backend trả `403 Forbidden`.
+## 5. Bộ câu hỏi vấn đáp tủ (8 câu, Song ngữ Anh - Việt cực ngắn)
+
+1. **Hỏi:** Vì sao `vw_RevenueSummary` phải tách thành 2 CTE `RoomAgg` và `ServiceAgg`? / *Why does `vw_RevenueSummary` split into `RoomAgg` and `ServiceAgg` CTEs?*
+   - **Hiểu nhanh:** Để tránh ghép chéo nhiều phòng với nhiều dịch vụ làm `SUM(TotalAmount)` bị nhân sai lên nhiều lần.
+   - **Trả lời ngắn:** Joining both detail tables directly multiplies rows (`M × N`) and inflates totals; splitting `RoomAgg` and `ServiceAgg` into separate CTEs keeps every booking as one row.
+
+2. **Hỏi:** Vì sao cộng hết cột `TotalAmount` của 40 đơn trong bảng `Bookings` lại ra `508.055.000` mà báo cáo chỉ báo `500.905.000 VNĐ`? / *Why is the reported revenue `500.905M VND` instead of the `508.055M VND` sum in `Bookings`?*
+   - **Hiểu nhanh:** Do báo cáo chỉ tính 37 đơn hợp lệ, trừ ra 3 đơn đã hủy `Cancelled` trị giá `7.150.000 VNĐ`.
+   - **Trả lời ngắn:** The report excludes the 3 `Cancelled` bookings worth `7.150M VND`, summing only the 37 valid bookings at `500.905M VND`.
+
+3. **Hỏi:** Khi lọc theo một hạng phòng cụ thể trong `sp_GetRevenueReport`, đơn đặt ghép nhiều hạng phòng tính thế nào? / *How does `sp_GetRevenueReport` handle a booking with two different room types when filtering by `@RoomTypeID`?*
+   - **Hiểu nhanh:** Dùng `EXISTS` để lấy đơn có ít nhất 1 phòng thuộc hạng đó và cộng trọn giá trị đơn (vì dịch vụ nằm ở cấp đơn).
+   - **Trả lời ngắn:** It uses `EXISTS` to include bookings containing at least one room of that type without duplicating rows, noting that shared booking services stay at booking level.
+
+4. **Hỏi:** Tại sao biểu đồ doanh thu trên Web luôn đặt trục Y bắt đầu từ 0? / *Why do all revenue bar charts configure `beginAtZero: true`?*
+   - **Hiểu nhanh:** Để không bóp méo hoặc phóng đại mức chênh lệch doanh thu giữa các tháng.
+   - **Trả lời ngắn:** Starting the Y-axis at zero preserves visual proportions and avoids exaggerating month-to-month revenue differences.
+
+5. **Hỏi:** Nếu khôi phục xong CSDL mà quên không gọi `resetPool()` thì sao? / *What happens if you skip calling `resetPool()` right after `RESTORE DATABASE`?*
+   - **Hiểu nhanh:** Các kết nối cũ trong pool đã bị `SINGLE_USER` ngắt, mọi API sau đó sẽ bị lỗi ngắt kết nối cho tới khi khởi tạo lại pool mới.
+   - **Trả lời ngắn:** `SET SINGLE_USER WITH ROLLBACK IMMEDIATE` drops existing connections, so Node.js APIs would fail with closed-socket errors until `resetPool()` creates fresh connections.
+
+6. **Hỏi:** Nếu nhân viên `Staff` tự gõ link `/reports.html` hoặc `/backup.html` vào trình duyệt thì hệ thống chặn thế nào? / *How does the system stop a `Staff` user who types `/reports.html` or `/backup.html` directly?*
+   - **Hiểu nhanh:** Giao diện báo từ chối truy cập ngay, còn tầng API bên dưới kiểm tra quyền bằng `requireAdmin` và trả `403 Forbidden`.
+   - **Trả lời ngắn:** The page blocks access in the UI, and every reporting and backup API endpoint enforces `requireAdmin` on the server, returning HTTP `403 Forbidden`.
+
+7. **Hỏi chéo (Phần của Minh & Đăng):** Hệ thống làm thế nào để hỗ trợ cả CCCD Việt Nam lẫn hộ chiếu quốc tế và khóa tài khoản nhân viên ngay lập tức? / *How does the system validate both local IDs and passports, and revoke deactivated staff sessions?*
+   - **Hiểu nhanh:** Hộ chiếu/CCCD dùng `CK_Customers_IdentityFormat` với `COLLATE Latin1_General_BIN2`; khóa tài khoản dùng `requireLogin` kiểm tra lại `IsActive` trong DB ở mỗi request.
+   - **Trả lời ngắn:** ID formats use `COLLATE Latin1_General_BIN2` binary rules in SQL Server, while `requireLogin` checks `IsActive` on every API call so deactivated staff are logged out immediately.
+
+8. **Hỏi chéo (Phần của Tiến Anh):** Nếu tạo đơn đặt 2 phòng (mỗi phòng 2 khách, tổng 4 khách) trực tiếp bằng SQL, vì sao phải chèn cả 2 phòng trong 1 câu `INSERT`? / *Why must a 2-room booking for 4 guests (`MaxGuests = 2` each) insert both rows in one `INSERT` statement?*
+   - **Hiểu nhanh:** Vì Trigger kiểm tra sức chứa ngay sau mỗi câu `INSERT`; nếu chèn 1 phòng đầu tiên thì tổng sức chứa mới là `2 < 4`, Trigger sẽ `ROLLBACK` ngay.
+   - **Trả lời ngắn:** Because `trg_BookingRooms_CheckOverlap` validates total `MaxGuests` at the end of each `INSERT` statement, inserting one room at a time fails capacity `4 > 2` on the first insert.

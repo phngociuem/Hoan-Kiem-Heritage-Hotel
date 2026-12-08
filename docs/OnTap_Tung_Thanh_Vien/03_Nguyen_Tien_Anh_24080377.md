@@ -1,99 +1,122 @@
 # Tài liệu Ôn tập Bảo vệ: Nguyễn Tiến Anh (`24080377`)
 
-Phạm vi chính: Phần 3 (Đặt phòng nhiều phòng/dịch vụ N-N, 4 Triggers Set-Based, Stored Procedure tính tiền, Tìm phòng trống, Check-in ngay, Check-out -> Cleaning).
+Vai trò: Thành viên Phần 3 (Quy trình đặt phòng nhiều phòng và nhiều dịch vụ N-N, 4 Trigger tự kiểm tra trong SQL Server, Thủ tục tính tổng tiền, Tìm phòng trống, Lưu & Check-in ngay, Check-out sang Cleaning và kết thúc Demo).
 
 ---
 
-## 1. Các file phụ trách
-- **SQL**: `database/01_part3_bookings.sql`, `database/04_queries_tienanh.sql` (`Q01`, `Q06`, `Q07`).
-- **Backend**: `src/routes/bookings.js`, `src/routes/search.js`.
-- **Frontend**: `public/bookings.html`, `public/booking-form.html`.
+## 1. Nhớ nhanh trong 30 giây
+
+- **3 bảng giao dịch Tiến Anh phụ trách:** `Bookings` (bảng đơn tổng, 15 cột), `BookingRooms` (danh sách phòng trong đơn, khóa chính kép `(BookingID, RoomID)`), `BookingServices` (danh sách dịch vụ dùng kèm, khóa chính tự tăng `BookingServiceID`).
+- **Dữ liệu mẫu 40 đơn:** Gồm 37 đơn hợp lệ (`32 CheckedOut/Paid`, `2 CheckedIn/Unpaid`, `3 Confirmed/Unpaid`, tổng `500.905.000 VNĐ`) và 3 đơn `Cancelled` (`7.150.000 VNĐ`), tổng cộng 59 dòng phòng đặt và 66 dòng dịch vụ.
+- **Công thức vàng chống trùng lịch:** Hai khoảng ngày `[A1, A2)` và `[B1, B2)` chỉ trùng nhau khi `A1 < B2 AND A2 > B1`. Dùng `<` và `>` giúp khách mới vẫn nhận phòng được ngay trong ngày khách cũ vừa trả (`CheckOut = CheckIn`).
+- **4 Trigger Set-Based:** Xử lý theo tập dòng `inserted` và `deleted`, giúp tạo/sửa đơn nhiều dòng an toàn mà không sai khi chèn hàng loạt.
 
 ---
 
-## 2. Giải thích `database/01_part3_bookings.sql`
+## 2. Lời thuyết trình Slide của bạn (Song ngữ Anh - Việt để đọc thẳng)
 
-### Khởi tạo an toàn & 3 bảng giao dịch
-- **`SET XACT_ABORT ON`**: Đảm bảo nếu có lỗi runtime bất kỳ trong giao dịch, toàn bộ transaction tự rollback sạch sẽ.
-- **Guard `SET NOEXEC ON` (dòng 14-31)**: Nếu thiếu bảng của Phần 1/2 hoặc chưa đủ 25 khách / 18 dịch vụ, SQL Server bật `NOEXEC ON` để bỏ qua phần thực thi phía dưới (không chạy dở dang), đến cuối file mới `SET NOEXEC OFF`.
-- **3 bảng giao dịch**:
-  1. **`dbo.Bookings` (15 cột, Master)**:
-     - Khóa ngoại `FK_Bookings_Customers`, `FK_Bookings_Users`.
-     - Ràng buộc ngày: `CK_Bookings_Dates` (`CheckOutDate > CheckInDate`), `CK_Bookings_CheckOutTime` (`CheckedOutAt IS NULL OR CheckedInAt IS NULL OR CheckedOutAt >= CheckedInAt`).
-     - Ràng buộc nghiệp vụ: `GuestCount` (`1..100`), `BookingSource` (`WalkIn`, `Phone`, `Website`, `OTA`), `Status` (`Confirmed`, `CheckedIn`, `CheckedOut`, `Cancelled`), `PaymentStatus` (`Unpaid`, `Paid`), `PaymentMethod` (`Cash`, `Transfer`, `Card`).
-     - **`CK_Bookings_PaymentSync`**: `Unpaid` bắt buộc `PaymentMethod IS NULL`; `Paid` bắt buộc `PaymentMethod IS NOT NULL`.
-  2. **`dbo.BookingRooms` (3 cột, Detail N-N)**: Khóa chính kép `(BookingID, RoomID)` để một phòng không bị gắn 2 lần trong cùng một đơn; lưu `PricePerNight` (đóng băng giá phòng lúc đặt).
-  3. **`dbo.BookingServices` (6 cột, Detail N-N)**: Dùng khóa chính tự tăng `BookingServiceID` (thay vì khóa kép) vì khách có thể gọi cùng 1 dịch vụ nhiều lần tại các thời điểm `UsedAt` khác nhau; lưu `UnitPrice` lịch sử.
-- **3 Index**: `IX_BookingRooms_RoomID`, `IX_BookingServices_BookingID`, `IX_Bookings_Dates` tăng tốc tra cứu phòng trống và cộng tiền chi tiết.
+Bạn phụ trách **3 slide: Slide 7, Slide 11 và Slide 14**.
 
-### Stored Procedure & 4 Triggers Set-Based
-- **`dbo.sp_RecalculateBookingTotal(@BookingID)`**: Tính `TotalAmount = fn_CalculateNights * ISNULL(SUM(PricePerNight), 0) + ISNULL(SUM(Quantity * UnitPrice), 0)`. Luôn bọc `ISNULL(..., 0)` để đơn không có dịch vụ không bị `TotalAmount = NULL`.
-- **4 Triggers viết theo tập hợp (dùng `inserted`/`deleted`, không viết `SELECT @Id = ...` đơn dòng)**:
-  1. **`trg_BookingRooms_CheckOverlap` (`AFTER INSERT, UPDATE` trên `BookingRooms`)**:
-     - Chặn trùng lịch với đơn `Confirmed`/`CheckedIn` khác theo công thức `newB.CheckInDate < otherB.CheckOutDate AND newB.CheckOutDate > otherB.CheckInDate`. Dùng `<` và `>` để cho phép khách mới nhận đúng ngày khách cũ trả (`CheckOut = CheckIn`).
-     - Kiểm tra sức chứa theo tập đơn `TouchedBookings`: chặn nếu `b.GuestCount > ISNULL(SUM(rt.MaxGuests), 0)` và `ROLLBACK TRANSACTION`.
-     - Chỉ gắn `INSERT, UPDATE` (không gắn `DELETE`) để luồng sửa đơn `PUT /api/bookings/:id` xóa phòng cũ trước rồi chèn phòng mới trong transaction mà không bị chặn giữa chừng.
-  2. **`trg_BookingItems_UpdateTotal` (`AFTER INSERT, UPDATE, DELETE` trên `BookingRooms`)**: Gom `BookingID` từ `inserted UNION deleted` rồi `UPDATE` trực tiếp `Bookings.TotalAmount`.
-  3. **`trg_BookingItems_UpdateTotal_Services` (`AFTER INSERT, UPDATE, DELETE` trên `BookingServices`)**: Tương tự Trigger 2 cho nhánh dịch vụ.
-  4. **`trg_Bookings_UpdateDatesOrStatus` (`AFTER UPDATE` trên `Bookings`)**:
-     - Chặn đệ quy ngay dòng đầu: `IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status) OR UPDATE(GuestCount)) RETURN;` để bỏ qua khi Trigger 2/3 chỉ cập nhật `TotalAmount`.
-     - Nếu đổi ngày/trạng thái: kiểm tra lại trùng phòng; nếu đổi `GuestCount`/trạng thái: kiểm tra lại sức chứa; nếu đổi ngày: tính lại `TotalAmount`.
+### Slide 7: `6. Master-Detail Bookings & 4 Triggers`
 
-### Dữ liệu mẫu 40 đơn (`BEGIN TRANSACTION ... COMMIT`)
-- Dùng biến bảng `@B` chứa 40 đơn rải đều 12 tháng năm 2026 (37 đơn hợp lệ gồm 32 `CheckedOut/Paid`, 2 `CheckedIn/Unpaid`, 3 `Confirmed/Unpaid`; cộng 3 đơn `Cancelled`), nối `ROW_NUMBER()` của `Customers` và `Users`, rồi nạp 59 `BookingRooms` và 66 `BookingServices`. Trigger tự tính `TotalAmount` cho toàn bộ 40 đơn.
+**English Script (đọc to):**
+In Part 3, I implemented the core booking workflow across Bookings, BookingRooms, and BookingServices. Every booking runs inside an atomic sql.Transaction so partial failures roll back completely. Inside SQL Server, four set-based triggers block overlapping dates using A1 < B2 AND A2 > B1, enforce guest capacity against total MaxGuests, and automatically recalculate TotalAmount. Queries Q01, Q06, and Q07 cover 6-table joins, room availability checks, and high-value guests.
 
----
+**Nghĩa tiếng Việt:**
+Ở Phần 3, em xây dựng luồng đặt phòng trung tâm trên ba bảng `Bookings`, `BookingRooms` và `BookingServices`. Mọi thao tác tạo hoặc sửa đơn đều bọc trong `sql.Transaction` để nếu có một phòng lỗi thì hủy sạch toàn bộ giao dịch. Trong SQL Server, 4 Trigger xử lý theo tập hợp sẽ tự động chặn trùng lịch theo công thức `A1 < B2 AND A2 > B1`, chặn vượt sức chứa theo tổng `MaxGuests` và tự cộng lại `TotalAmount`. Ba câu truy vấn Q01, Q06 và Q07 thực hiện ghép 6 bảng, tìm phòng trống và tìm khách chi tiêu vượt mức trung bình.
 
-## 3. Cách giải 3 câu truy vấn (`database/04_queries_tienanh.sql`)
+**Chỉ tay trên slide:**
+Chỉ ảnh giao diện đặt phòng Master-Detail bên trái (phần chọn nhiều phòng, nút `Lưu & Check-in ngay`) và danh sách đơn bên phải (nút `Check-out`, chọn thanh toán).
 
-| Câu | Kỹ thuật chính | Cách giải & Kết quả thực tế |
-| :--- | :--- | :--- |
-| **`Q01`** | `INNER JOIN` 6 bảng | Nối `Bookings -> Customers -> Users -> BookingRooms -> Rooms -> RoomTypes` để lấy tên khách, nhân viên lập đơn, số phòng, hạng phòng, giá phòng lịch sử và gọi `fn_CalculateNights`. Kết quả: 59 dòng phòng đặt. |
-| **`Q06`** | Subquery `NOT EXISTS` | Lọc phòng không bảo trì (`r.Status <> N'Maintenance'`) và loại các phòng có mặt trong đơn `Confirmed`/`CheckedIn` trùng khoảng `[@From, @To)` theo `b.CheckInDate < @To AND b.CheckOutDate > @From`. Với `09/12` đến `11/12/2026`, ra 13 phòng trống. |
-| **`Q07`** | Subquery lồng 2 tầng trong `HAVING` | Nhánh ngoài tính `SUM(b.TotalAmount)` theo từng khách (loại `Cancelled`). `HAVING` so sánh lớn hơn `SELECT AVG(t.CustomerTotal) FROM (SELECT SUM(b2.TotalAmount) ... GROUP BY b2.CustomerID) AS t`. Kết quả: 10 khách chi vượt mức trung bình. |
+### Slide 11: `10. A4 VietQR Invoice & 5-Step Live Demo`
+
+**English Script (đọc to):**
+On the billing screen, unpaid bookings like HK2026-0040 automatically generate a dynamic VietQR code with the exact booking amount, while checked-out bookings display a Paid confirmation badge and payment method. On the right is our 5-step live demo plan covering login, customer filters, Walk-in booking, check-out with room cleaning reset, and revenue analytics.
+
+**Nghĩa tiếng Việt:**
+Trên màn hình hóa đơn A4, những đơn chưa thanh toán như `HK2026-0040` tự động tạo mã VietQR kèm đúng số tiền cần thu, còn đơn đã check-out sẽ ẩn mã QR và hiện nhãn `Đã thanh toán` cùng phương thức thanh toán. Bên phải là kịch bản demo trực tiếp 5 bước của nhóm gồm đăng nhập, lọc khách hàng, đặt phòng Walk-in, check-out kèm dọn phòng và xem báo cáo doanh thu kèm sao lưu.
+
+**Chỉ tay trên slide:**
+Chỉ ảnh hóa đơn VietQR bên trái (mã QR ngân hàng và tổng tiền `19.800.000đ`), rồi lướt qua 5 bước đánh số ở cột phải.
+
+### Slide 14: `THANK YOU FOR LISTENING · READY FOR LIVE DEMO & Q&A`
+
+**English Script (đọc to):**
+To recap, our project highlights three technical strengths: set-based booking triggers with batch room inserts, Dual CTE revenue views preventing row inflation, and role-based security with safe database restore. Thank you very much for listening. Our team is ready for the live demonstration and your questions.
+
+**Nghĩa tiếng Việt:**
+Tóm tắt lại, hệ thống của nhóm có 3 điểm kỹ thuật nổi bật: Trigger kiểm tra đặt phòng theo tập dòng kết hợp chèn phòng theo lô, View Dual CTE tránh cộng trùng doanh thu, cùng phân quyền RBAC và phục hồi CSDL an toàn. Em xin chân thành cảm ơn quý thầy cô đã lắng nghe. Cả nhóm đã sẵn sàng phần demo trực tiếp và trả lời các câu hỏi vấn đáp.
+
+**Chỉ tay trên slide:**
+Chỉ qua 3 thẻ tóm tắt bên dưới (`Set-Based Triggers`, `Dual CTE Revenue`, `RBAC, BIN2 & Backup`) và đường link GitHub của nhóm.
 
 ---
 
-## 4. Backend, Transaction & Phân quyền (RBAC)
+## 3. Kiến thức cần học (Giải thích cho người chưa biết gì)
 
-- **Tìm phòng trống (`src/routes/search.js` - `GET /api/rooms/available`)**: Dùng cùng logic `NOT EXISTS` như `Q06`, hỗ trợ `excludeBookingId` khi đang sửa đơn để không tự loại phòng của chính đơn đó.
-- **Tra cứu đơn (`GET /api/bookings/search` trong `src/routes/bookings.js`)**:
-  - Chống SQL Injection ở `ORDER BY` bằng danh sách trắng `ALLOWED_BOOKING_SORTS`.
-  - Bắt lỗi `fromDate > toDate` trả `400` thay vì âm thầm trả bảng rỗng.
-- **Tạo/Sửa đơn (`POST /api/bookings`, `PUT /api/bookings/:id`)**:
-  - Bọc toàn bộ trong `withTransaction` (`sql.Transaction`). Chặn `400` nếu `roomIds` rỗng hoặc có phòng trùng trong cùng đơn, chặn nếu `guestCount > totalCapacity`.
-  - Dùng `insertBookingRoomsBatch` chèn nhiều phòng trong 1 câu `INSERT` để Trigger sức chứa cộng đúng tổng `MaxGuests`.
-  - Hỗ trợ `checkInNow: true` (`Lưu & Check-in ngay`): set `Status = 'CheckedIn'`, `CheckedInAt = SYSDATETIME()`, đổi các phòng trong đơn sang `Occupied`.
-- **Check-out & Xóa đơn**:
-  - `PATCH /api/bookings/:id/status`: Khi Check-out bắt buộc chọn `PaymentMethod` (`Cash`/`Transfer`/`Card`), set `PaymentStatus = 'Paid'`, `CheckedOutAt = SYSDATETIME()`, tự động chuyển phòng sang `Cleaning` (chỉ chuyển nếu phòng không còn đơn `CheckedIn` nào khác).
-  - `DELETE /api/bookings/:id`: Hủy mềm (`Cancelled`) mở cho cả `Admin` và `Staff`; xóa vĩnh viễn (`?permanent=true` trên đơn đã hủy) chỉ dành cho `Admin` (`Staff` bị chặn `403`).
+### Các khái niệm cốt lõi (hiểu đơn giản)
 
----
+- **Mô hình Master - Detail (Đầu phiếu - Chi tiết):** `Bookings` là phần đầu phiếu (ai đặt, ngày nào đến/đi, tổng tiền bao nhiêu). `BookingRooms` và `BookingServices` là các dòng chi tiết gắn dưới đơn đó, giúp 1 đơn đặt được nhiều phòng và nhiều dịch vụ cùng lúc.
+- **Vì sao khóa chính của `BookingRooms` và `BookingServices` khác nhau:**
+  - Trong một đơn, một phòng `101` chỉ xuất hiện 1 lần nên `BookingRooms` dùng khóa chính kép `(BookingID, RoomID)`.
+  - Nhưng khách có thể gọi cùng một dịch vụ (ví dụ nước uống hoặc giặt là) nhiều lần ở nhiều thời điểm khác nhau, nên `BookingServices` dùng cột tự tăng `BookingServiceID`.
+- **Trigger là gì:** Hãy coi Trigger như người bảo vệ đứng trực sẵn trong SQL Server. Dù gọi từ Web hay gõ lệnh trực tiếp trong SSMS, hễ có ai thêm/sửa đơn thì bảo vệ tự kiểm tra:
+  1. `trg_BookingRooms_CheckOverlap`: Kiểm tra trùng lịch ngày và kiểm tra số khách (`GuestCount`) có vượt quá tổng sức chứa (`SUM(MaxGuests)`) các phòng trong đơn không. Nếu vi phạm thì `ROLLBACK` hủy ngay.
+  2. `trg_BookingItems_UpdateTotal` & `trg_BookingItems_UpdateTotal_Services`: Mỗi khi thêm/bớt phòng hoặc dịch vụ, tự động tính lại `TotalAmount` vào bảng `Bookings`.
+  3. `trg_Bookings_UpdateDatesOrStatus`: Khi ai đó đổi ngày nhận/trả hoặc đổi `GuestCount` trên bảng `Bookings`, tự động kiểm tra lại trùng lịch, sức chứa và cập nhật tiền phòng. Dòng đầu kiểm tra `IF NOT (UPDATE(CheckInDate) ...)` để thoát ngay khi chỉ có `TotalAmount` đổi, tránh vòng lặp vô hạn.
+- **Thủ tục `sp_RecalculateBookingTotal(@BookingID)`:** Tính `TotalAmount = Số đêm × Tổng giá phòng + Tổng tiền dịch vụ`. Luôn dùng `ISNULL(..., 0)` để đơn không có dịch vụ vẫn cộng được tiền thay vì bị `NULL`.
+- **Transaction & Quy trình Walk-in / Check-out:**
+  - `POST /api/bookings` bọc toàn bộ bước tạo đơn + chèn phòng + chèn dịch vụ vào `withTransaction`. Bấm `Lưu & Check-in ngay` sẽ tự gán giờ nhận phòng `CheckedInAt = SYSDATETIME()` và đổi các phòng trong đơn sang màu `Occupied`.
+  - Khi bấm `Check-out`, lễ tân phải chọn phương thức thanh toán (`Cash`, `Transfer`, `Card`), hệ thống ghi `CheckedOutAt` và đổi phòng sang trạng thái `Cleaning` (Đang dọn) để buồng phòng dọn xong mới trả về `Available`.
 
-## 5. Kịch bản Demo (Phút 5:00 đến 7:30)
-1. Từ `/rooms.html` hoặc `/dashboard.html`, bấm **+ Đặt phòng** trên 1 ô `Available` để mở `/booking-form.html?roomId=...`.
-2. Trên form: dùng tìm nhanh khách (hoặc `+ Khách mới`), nhập `GuestCount` vượt tổng `MaxGuests` để thấy cảnh báo sức chứa 3 tầng, chọn `BookingSource`, thêm 1 dịch vụ và bấm **Lưu & Check-in ngay**.
-3. Sang `/bookings.html`: bấm **Check-out** trên đơn `CheckedIn`, chọn `Transfer` -> quay lại `/rooms.html` cho thấy phòng đã tự chuyển sang `Cleaning`, bấm **Đã dọn xong** để trả về `Available`.
+### Bảng 3 câu truy vấn SQL bạn phụ trách (`database/04_queries_tienanh.sql`)
 
----
-
-## 6. Kiến thức chéo của 3 thành viên còn lại (để trả lời khi bị hỏi chéo)
-- **Minh (Phần 1)**: `Users`, `RoomTypes`, `Rooms` (20 phòng), `fn_CalculateNights`, `vw_RoomOverview`, `Q08` (4 tầng), `Q03` (20 phòng), `Q11` (`404`, `405`), RBAC `requireLogin`/`requireAdmin` (`401`/`403`).
-- **Đăng (Phần 2)**: `Customers` (`IdType`, `Nationality`, `CK_Customers_IdentityFormat` dùng `COLLATE Latin1_General_BIN2`, `UQ_Customers_Email WHERE Email IS NOT NULL`), `Services`, `vw_CustomerServiceProfile` (2 subquery `ba` + `sa`), `Q02` (66 dòng), `Q10` (ID 23..25), `Q12` (ID 17..18).
-- **Bách (Phần 4)**: `vw_RevenueSummary` (Dual CTE `RoomAgg` + `ServiceAgg`), `sp_GetRevenueReport`, doanh thu `500.905.000 VNĐ` (37 đơn hợp lệ, loại 3 đơn hủy `7.150.000 VNĐ`), xuất CSV BOM, VietQR, Backup/Restore qua `master` + `resetPool()`, `Q04` (11 khách), `Q05` (8 tháng), `Q09` (4 quý).
+| Câu | Đề bài hỏi gì | Cách làm 1 dòng dễ nhớ | Kết quả thực tế |
+| :--- | :--- | :--- | :--- |
+| **`Q01`** | Xem chi tiết đơn đặt kèm khách, nhân viên, phòng và số đêm | `INNER JOIN` 6 bảng (`Bookings`, `Customers`, `Users`, `BookingRooms`, `Rooms`, `RoomTypes`) và gọi `fn_CalculateNights`. | Đủ 59 dòng phòng đã đặt trên 40 đơn. |
+| **`Q06`** | Tìm phòng đang trống trong khoảng từ `09/12` đến `11/12/2026` | Lọc phòng không bảo trì (`Status <> 'Maintenance'`) và dùng `NOT EXISTS` loại bỏ phòng đang vướng đơn `Confirmed`/`CheckedIn` giao ngày. | Ra đúng 13 phòng trống. |
+| **`Q07`** | Tìm khách có tổng chi tiêu cao hơn mức chi trung bình | Tính `SUM(TotalAmount)` từng khách rồi dùng `HAVING` so lớn hơn `AVG` của bảng tạm lồng bên trong (loại đơn `Cancelled`). | Ra 10 khách chi tiêu vượt mức trung bình. |
 
 ---
 
-## 7. Câu hỏi vấn đáp thường gặp cho Tiến Anh
-1. **Vì sao điều kiện giao ngày dùng `<` và `>` mà không dùng `<=` và `>=`?**
-   Khách A trả phòng sáng ngày 10/12 và khách B nhận phòng chiều ngày 10/12 là hợp lệ (`CheckOut = CheckIn`), dùng `<=` sẽ chặn nhầm ngày liền kề.
-2. **Vì sao `BookingRooms` dùng khóa chính kép `(BookingID, RoomID)` còn `BookingServices` dùng `BookingServiceID` tự tăng?**
-   Một phòng chỉ xuất hiện tối đa 1 lần trong cùng đơn, còn một dịch vụ (ví dụ nước suối, ăn uống) có thể được khách gọi nhiều lần ở nhiều giờ `UsedAt` khác nhau trong cùng đơn.
-3. **Vì sao `trg_BookingRooms_CheckOverlap` chỉ gắn `AFTER INSERT, UPDATE` mà không gắn `DELETE`?**
-   Để API `PUT /api/bookings/:id` xóa phòng cũ rồi chèn phòng mới trong cùng transaction mà không bị Trigger sức chứa chặn giữa chừng lúc chưa chèn phòng mới.
-4. **Khi chèn đơn 2 phòng với `GuestCount = 4` (mỗi phòng `MaxGuests = 2`) trực tiếp trên SSMS, cần lưu ý gì?**
-   Phải chèn cả 2 phòng trong 1 câu `INSERT INTO dbo.BookingRooms VALUES (...), (...)` (giống `insertBookingRoomsBatch`); nếu chèn 2 câu riêng lẻ thì câu đầu chỉ có `MaxGuests = 2 < 4` nên bị Trigger rollback ngay.
-5. **Làm sao `trg_Bookings_UpdateDatesOrStatus` không bị chạy vòng lặp vô hạn khi Trigger khác cập nhật `TotalAmount`?**
-   Dòng đầu tiên của Trigger kiểm tra `IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status) OR UPDATE(GuestCount)) RETURN;`, nên khi chỉ sửa `TotalAmount` Trigger thoát ngay.
-6. **Nếu đang tạo đơn có 2 phòng mà phòng thứ 2 bị trùng lịch thì điều gì xảy ra?**
-   Trigger gọi `ROLLBACK TRANSACTION`, API bắt lỗi SQL `50000` trả HTTP `409 Conflict` và toàn bộ đơn `Bookings` + `BookingRooms` + `BookingServices` đều được hủy sạch, không để lại đơn rỗng.
+## 4. Kịch bản Demo trực tiếp (Phút 5:00 đến 7:30)
+
+1. Từ `/rooms.html`, bấm **+ Đặt phòng** ở một ô phòng trống màu xanh để mở sẵn form `/booking-form.html?roomId=...`.
+2. Trên form: thử nhập `GuestCount` lớn hơn tổng sức chứa `MaxGuests` để hiện cảnh báo quá khách, chọn nguồn `WalkIn`, thêm 1 dịch vụ và bấm **Lưu & Check-in ngay**.
+3. Chuyển sang `/bookings.html`: bấm **Check-out** trên đơn vừa nhận, chọn phương thức `Transfer`, rồi mở `/rooms.html` cho hội đồng thấy phòng đã chuyển sang màu `Cleaning`, bấm **Đã dọn xong** để trả phòng về `Available`.
+
+---
+
+## 5. Bộ câu hỏi vấn đáp tủ (8 câu, Song ngữ Anh - Việt cực ngắn)
+
+1. **Hỏi:** Tại sao kiểm tra trùng lịch dùng dấu `<` và `>` thay vì `<=` và `>=`? / *Why does overlap checking use `<` and `>` instead of `<=` and `>=`?*
+   - **Hiểu nhanh:** Để khách mới vẫn có thể check-in đúng buổi chiều ngày khách cũ check-out (`CheckOut = CheckIn`).
+   - **Trả lời ngắn:** Using strict `<` and `>` allows same-day turnaround, where a new guest checks in on the exact afternoon the previous guest checks out.
+
+2. **Hỏi:** Vì sao `BookingRooms` dùng khóa chính kép còn `BookingServices` dùng khóa tự tăng? / *Why does `BookingRooms` use a composite PK while `BookingServices` uses an `IDENTITY` PK?*
+   - **Hiểu nhanh:** Một phòng chỉ gắn 1 lần vào đơn, nhưng cùng một dịch vụ khách có thể gọi lại nhiều lần vào các giờ khác nhau.
+   - **Trả lời ngắn:** A room appears at most once per booking, whereas a service like drinks or laundry can be ordered multiple times at different `UsedAt` timestamps.
+
+3. **Hỏi:** Tại sao `trg_BookingRooms_CheckOverlap` chỉ gắn `INSERT, UPDATE` mà không gắn `DELETE`? / *Why doesn't `trg_BookingRooms_CheckOverlap` trigger on `DELETE`?*
+   - **Hiểu nhanh:** Để lúc sửa đơn (`PUT`), API xóa phòng cũ trước rồi mới chèn phòng mới mà không bị Trigger báo lỗi giữa chừng.
+   - **Trả lời ngắn:** During `PUT /api/bookings/:id`, old rooms are deleted before inserting new ones inside the transaction; omitting `DELETE` avoids false capacity failures mid-update.
+
+4. **Hỏi:** Làm sao tránh vòng lặp vô hạn khi Trigger sửa `TotalAmount` trên bảng `Bookings`? / *How do you prevent recursive trigger loops when `TotalAmount` updates?*
+   - **Hiểu nhanh:** Dòng đầu của `trg_Bookings_UpdateDatesOrStatus` thoát ngay nếu không có sự thay đổi ở ngày, trạng thái hoặc `GuestCount`.
+   - **Trả lời ngắn:** The update trigger checks `IF NOT (UPDATE(CheckInDate) OR UPDATE(CheckOutDate) OR UPDATE(Status) OR UPDATE(GuestCount)) RETURN;` so `TotalAmount`-only writes exit immediately.
+
+5. **Hỏi:** Nếu tạo đơn nhiều phòng mà phòng thứ hai bị trùng lịch thì dữ liệu đã lưu ở phòng một có bị thừa lại không? / *What happens if the second room in a multi-room booking has a date conflict?*
+   - **Hiểu nhanh:** Không bị thừa vì toàn bộ đơn nằm trong `sql.Transaction`, Trigger sẽ `ROLLBACK` sạch sẽ và API trả `409`.
+   - **Trả lời ngắn:** No orphan data remains because the trigger rolls back the SQL transaction and the API returns HTTP `409 Conflict`.
+
+6. **Hỏi:** Khi check-out, có bắt buộc phải chọn phương thức thanh toán không? / *Is selecting a payment method mandatory during check-out?*
+   - **Hiểu nhanh:** Có, ràng buộc `CK_Bookings_PaymentSync` ép đơn `Paid` bắt buộc phải có `Cash`, `Transfer` hoặc `Card`.
+   - **Trả lời ngắn:** Yes, `CK_Bookings_PaymentSync` strictly requires a `PaymentMethod` (`Cash`, `Transfer`, or `Card`) whenever `PaymentStatus` becomes `Paid`.
+
+7. **Hỏi chéo (Phần của Minh & Đăng):** Mật khẩu lưu ở đâu và làm sao kiểm tra số hộ chiếu nước ngoài không bị lỗi tiếng Việt? / *How are passwords protected and how are foreign passports validated?*
+   - **Hiểu nhanh:** Mật khẩu băm bằng `bcryptjs` (kèm `session.regenerate` lúc đăng nhập), còn hộ chiếu kiểm tra 6-15 ký tự ASCII bằng `COLLATE Latin1_General_BIN2`.
+   - **Trả lời ngắn:** Passwords are hashed with `bcryptjs` and sessions regenerate on login, while passports are validated using `COLLATE Latin1_General_BIN2` for 6 to 15 ASCII alphanumeric characters.
+
+8. **Hỏi chéo (Phần của Bách):** Vì sao tổng doanh thu trên báo cáo không bị nhân sai lên khi 1 đơn có nhiều phòng và nhiều dịch vụ? / *Why doesn't the revenue report overcount bookings with multiple rooms and services?*
+   - **Hiểu nhanh:** Do `vw_RevenueSummary` dùng 2 CTE tách riêng (`RoomAgg` và `ServiceAgg`) trước khi ghép vào `Bookings`.
+   - **Trả lời ngắn:** `vw_RevenueSummary` aggregates rooms in `RoomAgg` and services in `ServiceAgg` inside two independent CTEs before joining with `Bookings`.
