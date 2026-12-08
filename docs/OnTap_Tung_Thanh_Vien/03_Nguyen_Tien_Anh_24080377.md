@@ -48,7 +48,7 @@ To recap, our project highlights three technical strengths: set-based booking tr
 Tóm tắt lại, hệ thống của nhóm có 3 điểm kỹ thuật nổi bật: Trigger kiểm tra đặt phòng theo tập dòng kết hợp chèn phòng theo lô, View Dual CTE tránh cộng trùng doanh thu, cùng phân quyền RBAC và phục hồi CSDL an toàn. Em xin chân thành cảm ơn quý thầy cô đã lắng nghe. Cả nhóm đã sẵn sàng phần demo trực tiếp và trả lời các câu hỏi vấn đáp.
 
 **Chỉ tay trên slide:**
-Chỉ qua 3 thẻ tóm tắt bên dưới (`Set-Based Triggers`, `Dual CTE Revenue`, `RBAC, BIN2 & Backup`) và đường link GitHub của nhóm.
+Chỉ qua 3 thẻ tóm tắt bên dưới (`Set-Based Triggers`, `Dual CTE Revenue`, `RBAC, BIN2 & Backup`).
 
 ---
 
