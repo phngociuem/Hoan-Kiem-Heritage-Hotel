@@ -12,8 +12,9 @@ IF OBJECT_ID(N'dbo.BookingServices', N'U') IS NOT NULL
    OR OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL
 BEGIN
     RAISERROR(N'Da ton tai bang Bookings/BookingServices cua Phan 3. Hay xoa bang Phan 3 truoc khi reset Phan 2.', 16, 1);
-    RETURN;
+    SET NOEXEC ON;
 END
+GO
 
 IF OBJECT_ID(N'dbo.Services', N'U') IS NOT NULL
     DROP TABLE dbo.Services;
@@ -111,4 +112,7 @@ VALUES
     -- 2 dich vu cuoi (ID 17, 18) chua duoc su dung trong don nao (phuc vu cau Q12)
     (N'Trang trí phòng kỷ niệm & hoa tươi',     N'Tour & Tiện ích', 650000.00,  N'Gói',    1),
     (N'Hướng dẫn viên ẩm thực Phố Cổ (3 giờ)',  N'Tour & Tiện ích', 750000.00,  N'Chuyến', 1);
+GO
+
+SET NOEXEC OFF;
 GO

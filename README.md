@@ -8,7 +8,7 @@
 
 ## 1. Cấu trúc CSDL (8 bảng, 3NF) và thư mục dự án
 
-Hệ thống gồm 8 bảng trên SQL Server (chuẩn 3NF, bổ sung các trường vận hành khách sạn):
+Hệ thống gồm 8 bảng (59 cột) trên SQL Server theo chuẩn 3NF, bổ sung 9 cột vận hành khách sạn. Toàn bộ tài khoản mẫu, hồ sơ khách hàng, đơn đặt phòng và giao dịch dùng trong kiểm thử đều là dữ liệu mô phỏng học thuật.
 1. `Users`: Tài khoản đăng nhập (`Admin`, `Staff`).
 2. `RoomTypes`: Hạng phòng, giá niêm yết, số khách tối đa, diện tích (`AreaSqm`) và cấu hình giường (`BedSummary`).
 3. `Rooms`: Danh sách 20 phòng (`101` đến `405`).
@@ -32,12 +32,17 @@ HoanKiemHeritageHotel/
 │   ├── 04_queries_tienanh.sql          # Truy vấn phần Tiến Anh (Q01, Q06, Q07)
 │   └── 04_queries_bach.sql             # Truy vấn phần Bách (Q04, Q05, Q09)
 ├── docs/
-│   ├── ERD.png                         # Sơ đồ ERD 8 bảng
-│   ├── Tu_Dien_Du_Lieu.docx            # Từ điển dữ liệu chi tiết
-│   ├── Tom_Tat_Nang_Cap_Nhom.md        # Tóm tắt nâng cấp 9 cột, Trigger, View và tính năng Web theo 4 phần
-│   └── Kich_Ban_Demo_Va_Van_Dap.md     # Kịch bản demo 10 phút, 13 câu hỏi vấn đáp và phần bổ sung báo cáo Word
+│   ├── ERD.png                                   # Sơ đồ ERD 8 bảng
+│   ├── Tu_Dien_Du_Lieu.docx                      # Từ điển dữ liệu chi tiết (8 bảng, 59 cột)
+│   ├── Bao_Cao_Do_An_Hoan_Kiem_Heritage_VI.docx  # Báo cáo đồ án cuối kỳ tiếng Việt
+│   ├── Slide_Thuyet_Trinh_Hoan_Kiem_Heritage.pptx # Slide thuyết trình bảo vệ (14 trang, kèm bản .pdf)
+│   ├── Tom_Tat_Nang_Cap_Nhom.md                  # Tóm tắt nâng cấp 9 cột, Trigger, View và tính năng Web theo 4 phần
+│   ├── Kich_Ban_Demo_Va_Van_Dap.md               # Kịch bản demo 10 phút, 13 câu hỏi vấn đáp và bảng tóm tắt 9 cột mở rộng
+│   ├── Huong_Dan_On_Tap_SQL_4_Thanh_Vien.md      # Hướng dẫn ôn tập file SQL, lệnh T-SQL và 12 câu truy vấn cho từng thành viên
+│   └── OnTap_Tung_Thanh_Vien/                    # Tài liệu ôn tập bảo vệ riêng cho từng thành viên (Minh, Đăng, Tiến Anh, Bách)
 ├── public/
 │   ├── css/style.css                   # Giao diện dùng chung (Navy & Gold)
+│   ├── vendor/                         # Bootstrap 5.3.3 & Chart.js 4.4.7 bản offline (không phụ thuộc CDN)
 │   ├── js/layout.js                    # Sidebar, đổi mật khẩu, apiFetch, escapeHtml, formatVND, formatCode
 │   ├── login.html                      # Đăng nhập
 │   ├── dashboard.html                  # Tổng quan quầy lễ tân, sơ đồ phòng 4 tầng (nút nhanh Đơn / DV, Hóa đơn) & biểu đồ 6 tháng
@@ -67,7 +72,7 @@ HoanKiemHeritageHotel/
 ├── scripts/
 │   └── init-db.js                      # Nạp/làm mới 4 file SQL qua 1 lệnh (npm run db:init)
 ├── tests/
-│   └── run-tests.js                    # Bộ kiểm thử tự động SQL, API, RBAC, nghiệp vụ và Backup/Restore
+│   └── run-tests.js                    # Bộ kiểm thử tự động 16 nhóm (SQL, API, RBAC, nghiệp vụ và Backup/Restore)
 ├── start.bat                           # Bấm đúp để chạy nhanh trên Windows & tự mở trình duyệt
 ├── reset-db.bat                        # Bấm đúp để làm sạch lại dữ liệu mẫu trên Windows
 ├── .env.example
@@ -100,7 +105,7 @@ Sau khi SQL Server đã bật (`sa`, mật khẩu `Hotel@2026`, cổng `1433`):
   ```
 - Khi sửa giao diện (`public/`) hoặc API (`src/`): giữ nguyên cửa sổ `start.bat` / `npm run dev` đang chạy, chỉ cần nhấn `F5` trên trình duyệt. Không cần chạy lại SQL và không cần tắt mở lại terminal.
 - Khi sửa file `.sql` hoặc cần làm sạch dữ liệu mẫu trước giờ demo: bấm đúp `reset-db.bat` (Windows) hoặc chạy `npm.cmd run db:init` (~2 giây).
-- Chạy kiểm thử tự động toàn hệ thống:
+- Chạy kiểm thử tự động toàn hệ thống (`16/16` nhóm, gồm nhóm `3c` kiểm tra `admin` và `letan1`..`letan4` trên toàn bộ route `200`/`403`):
   ```bash
   npm test
   ```
@@ -132,7 +137,7 @@ Nếu muốn tự Execute từng file trong SSMS 19 thay cho `npm run db:init`, 
 
 1. `database/01_part1_master_rooms.sql` (tạo database `HoanKiemHeritageHotel`, bảng `Users`, `RoomTypes`, `Rooms`, hàm `fn_CalculateNights`, view `vw_RoomOverview`).
 2. `database/01_part2_customers_services.sql` (tạo bảng `Customers`, `Services` cùng 25 khách hàng gồm khách Việt Nam & quốc tế và 18 dịch vụ mẫu).
-3. `database/01_part3_bookings.sql` (tạo bảng `Bookings`, `BookingRooms`, `BookingServices`, `sp_RecalculateBookingTotal`, 4 Triggers gồm kiểm tra sức chứa và 40 đơn mẫu).
+3. `database/01_part3_bookings.sql` (tạo bảng `Bookings`, `BookingRooms`, `BookingServices`, `sp_RecalculateBookingTotal`, 4 Triggers kiểm tra trùng lịch, sức chứa và tự động tính tổng tiền, cùng 40 đơn mẫu).
 4. `database/02_views_reports.sql` (tạo `vw_CustomerServiceProfile`, `vw_BookingInvoiceDetail`, `vw_RevenueSummary` và `sp_GetRevenueReport`).
 
 Sau khi khởi tạo 4 file trên, có thể chạy kiểm thử các câu truy vấn báo cáo tại 4 file:
@@ -147,13 +152,14 @@ Sau khi khởi tạo 4 file trên, có thể chạy kiểm thử các câu truy 
 | :--- | :--- | :--- | :--- |
 | `admin` | `Admin@123` | `Admin` | Toàn quyền: CRUD nhân viên (`/users.html`), phòng, hạng phòng, dịch vụ, khách hàng, đặt phòng, xóa hẳn đơn đã hủy, xem báo cáo doanh thu và phân tích (`/reports.html`), in hóa đơn, Sao lưu & Khôi phục CSDL, tự đổi mật khẩu |
 | `letan1` | `Staff@123` | `Staff` | Xem Dashboard vận hành buồng phòng, xem/đổi trạng thái phòng (`Cleaning -> Available`), CRUD khách hàng, xem dịch vụ, tạo/sửa/check-in/check-out/hủy đơn đặt phòng, in hóa đơn khách (`/invoice.html`), tự đổi mật khẩu (bị chặn `403` ở báo cáo doanh thu tổng và các chức năng Admin) |
-| `letan2` .. `letan4` | `Staff@123` | `Staff` | Tài khoản nhân viên lễ tân |
+| `letan2` .. `letan4` | `Staff@123` | `Staff` | Tài khoản nhân viên lễ tân (`Nguyễn Tiến Anh`, `Quách Lê Việt Bách`, `Trần Thu Hà`), có cùng quyền `Staff` như `letan1` (`200` ở route nghiệp vụ, `403` ở toàn bộ route Admin) |
 
 ## 4. Tóm tắt đối tượng CSDL đã cài đặt
 
-- 8 bảng chuẩn 3NF kèm đầy đủ ràng buộc `PK_`, `FK_`, `UQ_`, `CK_`, `DF_`, Filtered Unique Index cho `Customers.Email`, và 9 cột vận hành thực tế (`RoomTypes.AreaSqm`, `BedSummary`; `Customers.IdType`, `Nationality`; `Bookings.GuestCount`, `BookingSource`, `PaymentMethod`, `CheckedInAt`, `CheckedOutAt`).
+- 8 bảng chuẩn 3NF (59 cột, gồm 9 cột vận hành mở rộng: `RoomTypes.AreaSqm`, `BedSummary`; `Customers.IdType`, `Nationality`; `Bookings.GuestCount`, `BookingSource`, `PaymentMethod`, `CheckedInAt`, `CheckedOutAt`), kèm 56 ràng buộc đặt tên (`PK_`, `FK_`, `UQ_`, `CK_`, `DF_`) và 1 Filtered Unique Index (`UQ_Customers_Email`).
 - 4 Views: `vw_RoomOverview`, `vw_CustomerServiceProfile`, `vw_BookingInvoiceDetail`, `vw_RevenueSummary`.
 - 2 Stored Procedures & 1 Scalar Function: `sp_RecalculateBookingTotal`, `sp_GetRevenueReport`, `fn_CalculateNights`.
 - 4 Triggers (Set-Based): `trg_BookingRooms_CheckOverlap`, `trg_BookingItems_UpdateTotal`, `trg_BookingItems_UpdateTotal_Services`, `trg_Bookings_UpdateDatesOrStatus`.
 - 12 câu truy vấn SQL (`Q01` đến `Q12`): phân bố đều trong `database/04_queries_*.sql`.
-- Tài liệu hướng dẫn bảo vệ: `docs/Kich_Ban_Demo_Va_Van_Dap.md`, `docs/Tom_Tat_Nang_Cap_Nhom.md`, `docs/ERD.png`, `docs/Tu_Dien_Du_Lieu.docx`.
+- Bộ kiểm thử tự động `tests/run-tests.js` (`16/16` nhóm đạt chuẩn): kiểm tra cú pháp JS/HTML, cấu trúc CSDL sống, đối chiếu doanh thu 4 nguồn (`500,905,000 VNĐ` trên 37 đơn hợp lệ), ràng buộc CHECK/Trigger, phân quyền RBAC (`admin` và `letan1`..`letan4`), xoay vòng phiên `session.regenerate`, chặn `409` đổi trạng thái phòng đang lưu trú hoặc hạ `MaxGuests` vượt đơn hiện tại, SQLi, UTF-8 BOM CSV, luồng Walk-in và vòng lặp Backup/Restore.
+- Tài liệu nộp bài và bảo vệ: `docs/Bao_Cao_Do_An_Hoan_Kiem_Heritage_VI.docx`, `docs/Slide_Thuyet_Trinh_Hoan_Kiem_Heritage.pptx` (và `.pdf`), `docs/Tu_Dien_Du_Lieu.docx`, `docs/ERD.png`, `docs/Kich_Ban_Demo_Va_Van_Dap.md`, `docs/Tom_Tat_Nang_Cap_Nhom.md`, `docs/Huong_Dan_On_Tap_SQL_4_Thanh_Vien.md`, thư mục `docs/OnTap_Tung_Thanh_Vien/` (4 file riêng cho từng thành viên).

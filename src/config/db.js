@@ -14,6 +14,8 @@ function buildDbConfig() {
     password,
     server,
     database,
+    connectionTimeout: 15000,
+    requestTimeout: 30000,
     options: {
       encrypt: false,
       trustServerCertificate: true,
@@ -37,15 +39,37 @@ function buildDbConfig() {
 let poolPromise = null;
 
 async function getPool() {
-  if (!poolPromise) {
-    const config = buildDbConfig();
-    poolPromise = new sql.ConnectionPool(config)
-      .connect()
-      .catch((err) => {
-        poolPromise = null;
-        throw err;
-      });
+  if (poolPromise) {
+    try {
+      const existingPool = await poolPromise;
+      if (existingPool && existingPool.connected) {
+        return existingPool;
+      }
+    } catch {
+      // Se tao lai pool moi ben duoi
+    }
+    poolPromise = null;
   }
+
+  const config = buildDbConfig();
+  const currentPromise = new sql.ConnectionPool(config)
+    .connect()
+    .then((pool) => {
+      pool.on('error', () => {
+        if (poolPromise === currentPromise) {
+          poolPromise = null;
+        }
+      });
+      return pool;
+    })
+    .catch((err) => {
+      if (poolPromise === currentPromise) {
+        poolPromise = null;
+      }
+      throw err;
+    });
+
+  poolPromise = currentPromise;
   return poolPromise;
 }
 

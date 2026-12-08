@@ -124,9 +124,21 @@ async function runStaticChecks() {
     .sort();
   assert.equal(htmlFiles.length, 11, `Ky vong 11 trang HTML, thuc te co ${htmlFiles.length}`);
 
+  for (const vendorFile of ['bootstrap.min.css', 'bootstrap.bundle.min.js', 'chart.umd.min.js']) {
+    const fullVendor = path.join(ROOT_DIR, 'public', 'vendor', vendorFile);
+    assert.ok(fs.existsSync(fullVendor) && fs.statSync(fullVendor).size > 50000, `Thieu hoac hong thu vien offline public/vendor/${vendorFile}`);
+  }
+  const styleCss = fs.readFileSync(path.join(ROOT_DIR, 'public', 'css', 'style.css'), 'utf8');
+  assert.ok(!styleCss.includes('fonts.googleapis.com'), 'style.css khong duoc @import font ngoai');
+  for (const guardSql of ['01_part1_master_rooms.sql', '01_part2_customers_services.sql']) {
+    const sqlText = fs.readFileSync(path.join(ROOT_DIR, 'database', guardSql), 'utf8');
+    assert.ok(sqlText.includes('SET NOEXEC ON') && sqlText.includes('SET NOEXEC OFF'), `${guardSql} phai dung SET NOEXEC ON/OFF`);
+  }
+
   let scriptCount = 0;
   for (const file of htmlFiles) {
     const content = fs.readFileSync(path.join(ROOT_DIR, 'public', file), 'utf8');
+    assert.ok(!content.includes('cdn.jsdelivr.net'), `${file} van con link CDN ngoai`);
     const matches = [...content.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
     for (let i = 0; i < matches.length; i += 1) {
       const code = matches[i][1];
@@ -367,7 +379,71 @@ async function runSqlAudit() {
       INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@NewId, @SmallRoom, 950000);
     `)
   );
-  pass('CK_Customers_IdentityFormat, CK_Bookings_PaymentSync & Trigger suc chua chan loi dung');
+
+  // Kiem thu Trigger chong trung lich (overlap bi chan) va ngay lien ke (CheckOut == CheckIn thanh cong) + tu tang TotalAmount khi keo dai dem
+  await runExpectingReject('trg_BookingRooms_CheckOverlap phai chan dat trung phong cung khoang ngay', (req) =>
+    req.query(`
+      DECLARE @B1 INT, @B2 INT, @R INT = (SELECT TOP (1) RoomID FROM dbo.Rooms ORDER BY RoomID);
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-OVL-1', 1, 1, '2027-03-01', '2027-03-04', 1, N'WalkIn', N'Confirmed');
+      SET @B1 = SCOPE_IDENTITY();
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@B1, @R, 1000000);
+
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-OVL-2', 2, 1, '2027-03-03', '2027-03-05', 1, N'WalkIn', N'Confirmed');
+      SET @B2 = SCOPE_IDENTITY();
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@B2, @R, 1000000);
+    `)
+  );
+
+  const boundaryTx = new sql.Transaction(pool);
+  await boundaryTx.begin();
+  try {
+    const bReq = new sql.Request(boundaryTx);
+    const adjRes = await bReq.query(`
+      DECLARE @B1 INT, @B2 INT, @R INT = (SELECT TOP (1) RoomID FROM dbo.Rooms ORDER BY RoomID);
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-ADJ-1', 1, 1, '2027-04-01', '2027-04-03', 1, N'WalkIn', N'Confirmed');
+      SET @B1 = SCOPE_IDENTITY();
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@B1, @R, 1000000);
+
+      -- Don lien ke: nhan 03/04 dung ngay tra cua don truoc -> hop le
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-ADJ-2', 2, 1, '2027-04-03', '2027-04-05', 1, N'WalkIn', N'Confirmed');
+      SET @B2 = SCOPE_IDENTITY();
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@B2, @R, 1000000);
+
+      -- Keo dai don 2 them 2 dem (tu 2 dem -> 4 dem): Trigger phai tu cap nhat TotalAmount tu 2.000.000 len 4.000.000
+      DECLARE @BeforeTotal DECIMAL(12,2) = (SELECT TotalAmount FROM dbo.Bookings WHERE BookingID = @B2);
+      UPDATE dbo.Bookings SET CheckOutDate = '2027-04-07' WHERE BookingID = @B2;
+      DECLARE @AfterTotal DECIMAL(12,2) = (SELECT TotalAmount FROM dbo.Bookings WHERE BookingID = @B2);
+      SELECT @BeforeTotal AS BeforeTotal, @AfterTotal AS AfterTotal;
+    `);
+    assert.equal(Number(adjRes.recordset[0].BeforeTotal), 2000000, 'Don 2 dem gia 1.000.000 phai co TotalAmount = 2.000.000');
+    assert.equal(Number(adjRes.recordset[0].AfterTotal), 4000000, 'Trigger phai tu tang TotalAmount len 4.000.000 khi keo dai them 2 dem');
+  } finally {
+    await boundaryTx.rollback();
+  }
+
+  // Kiem thu trg_Bookings_UpdateDatesOrStatus chan UPDATE ngay don lam trung lich phong khac
+  await runExpectingReject('trg_Bookings_UpdateDatesOrStatus phai chan sua ngay don gay trung lich phong', (req) =>
+    req.query(`
+      DECLARE @B1 INT, @B2 INT, @R INT = (SELECT TOP (1) RoomID FROM dbo.Rooms ORDER BY RoomID);
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-UPD-1', 1, 1, '2027-05-01', '2027-05-03', 1, N'WalkIn', N'Confirmed');
+      SET @B1 = SCOPE_IDENTITY();
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@B1, @R, 1000000);
+
+      INSERT INTO dbo.Bookings (BookingCode, CustomerID, CreatedByUserID, CheckInDate, CheckOutDate, GuestCount, BookingSource, Status)
+      VALUES (N'HK-UPD-2', 2, 1, '2027-05-03', '2027-05-05', 1, N'WalkIn', N'Confirmed');
+      SET @B2 = SCOPE_IDENTITY();
+      INSERT INTO dbo.BookingRooms (BookingID, RoomID, PricePerNight) VALUES (@B2, @R, 1000000);
+
+      -- Sua ngay tra don 1 thanh 2027-05-04 -> giao don 2 -> phai bi rollback
+      UPDATE dbo.Bookings SET CheckOutDate = '2027-05-04' WHERE BookingID = @B1;
+    `)
+  );
+  pass('CK_Customers_IdentityFormat, CK_Bookings_PaymentSync & Trigger trung lich / bien ngay / suc chua / tinh tien');
 }
 
 async function runHttpAndLifecycleTests() {
@@ -400,6 +476,7 @@ async function runHttpAndLifecycleTests() {
       '/customers.html', '/services.html', '/bookings.html', '/booking-form.html',
       '/reports.html', '/invoice.html', '/backup.html',
       '/css/style.css', '/js/layout.js',
+      '/vendor/bootstrap.min.css', '/vendor/bootstrap.bundle.min.js', '/vendor/chart.umd.min.js',
     ];
     for (const p of pages) {
       const res = await anon.request(p);
@@ -414,36 +491,107 @@ async function runHttpAndLifecycleTests() {
     }
     pass('API chan truy cap chua dang nhap (401)');
 
-    // 3c. Dang nhap Staff (letan1) va kiem tra RBAC 403
-    const staffLogin = await staff.request('/api/auth/login', {
+    // 3c. Dang nhap Admin & toan bo 4 tai khoan Staff (letan1..letan4), kiem tra /api/auth/me va RBAC 200 vs 403
+    const adminCheckClient = new HttpClient(BASE_URL);
+    const adminCheckLogin = await adminCheckClient.request('/api/auth/login', {
       method: 'POST',
-      body: { username: 'letan1', password: 'Staff@123' },
+      body: { username: 'admin', password: 'Admin@123' },
     });
-    assert.equal(staffLogin.status, 200, 'Staff dang nhap phai thanh cong');
-    assert.equal((await staff.request('/api/rooms')).status, 200, 'Staff xem phong phai 200');
-    assert.equal((await staff.request('/api/reports/invoice/1')).status, 200, 'Staff xem hoa don khach phai 200');
+    assert.equal(adminCheckLogin.status, 200, 'Admin dang nhap phai thanh cong');
+    const adminMe = await adminCheckClient.request('/api/auth/me');
+    assert.equal(adminMe.status, 200, 'Admin /api/auth/me phai tra 200');
+    assert.equal(adminMe.json.user.role, 'Admin', 'Role cua admin phai la Admin');
+
+    const staffClients = [];
+    for (const uname of ['letan1', 'letan2', 'letan3', 'letan4']) {
+      const client = uname === 'letan1' ? staff : new HttpClient(BASE_URL);
+      const loginRes = await client.request('/api/auth/login', {
+        method: 'POST',
+        body: { username: uname, password: 'Staff@123' },
+      });
+      assert.equal(loginRes.status, 200, `Staff ${uname} dang nhap phai thanh cong`);
+      const meRes = await client.request('/api/auth/me');
+      assert.equal(meRes.status, 200, `Staff ${uname} /api/auth/me phai tra 200`);
+      assert.equal(meRes.json.user.username, uname, `Username tra ve phai la ${uname}`);
+      assert.equal(meRes.json.user.role, 'Staff', `Role cua ${uname} phai la Staff`);
+      staffClients.push({ uname, client });
+    }
+
+    for (const url of [
+      '/api/dashboard/summary',
+      '/api/room-types',
+      '/api/rooms',
+      '/api/customers',
+      '/api/services',
+      '/api/rooms/available?checkIn=2027-06-01&checkOut=2027-06-02',
+      '/api/bookings/search',
+      '/api/reports/invoice/1',
+    ]) {
+      const res = await staff.request(url);
+      assert.equal(res.status, 200, `Staff goi GET ${url} phai tra 200 (nhan ${res.status})`);
+    }
+
+    const cancelledRow = (await pool.request().query(`SELECT TOP (1) BookingID FROM dbo.Bookings WHERE Status = N'Cancelled' ORDER BY BookingID`)).recordset[0];
+    const cancelledBkId = cancelledRow ? cancelledRow.BookingID : 1;
+
+    // Kiem tra tat ca 4 tai khoan Staff (letan1..letan4) bi chan 403 tren cac nhom route Admin cot loi
+    for (const { uname, client } of staffClients) {
+      for (const [method, url, body] of [
+        ['GET', '/api/users'],
+        ['GET', '/api/backup/list'],
+        ['GET', '/api/reports/revenue'],
+        ['POST', '/api/room-types', { typeName: 'X', basePrice: 100000, maxGuests: 2, areaSqm: 20, bedSummary: '1 giuong' }],
+        ['POST', '/api/services', { serviceName: 'X', category: 'Khác', unitPrice: 10000, unit: 'Lượt' }],
+        ['DELETE', `/api/bookings/${cancelledBkId}?permanent=true`],
+      ]) {
+        const res = await client.request(url, { method, body });
+        assert.equal(res.status, 403, `Staff (${uname}) goi ${method} ${url} phai bi chan 403 (nhan ${res.status})`);
+      }
+    }
+
+    // Kiem tra day du toan bo endpoint Admin bi chan 403 voi Staff (letan1)
     for (const [method, url, body] of [
       ['GET', '/api/users'],
+      ['POST', '/api/users', { username: 'staff_x', fullName: 'Staff X', role: 'Staff', password: 'Password@123' }],
+      ['PUT', '/api/users/1', { fullName: 'Admin X', role: 'Admin' }],
+      ['PATCH', '/api/users/1/active', { isActive: false }],
       ['GET', '/api/backup/list'],
+      ['POST', '/api/backup/create', {}],
+      ['POST', '/api/backup/restore', { fileName: 'hotel_nonexistent.bak' }],
+      ['POST', '/api/room-types', { typeName: 'X', basePrice: 100000, maxGuests: 2, areaSqm: 20, bedSummary: '1 giuong' }],
+      ['PUT', '/api/room-types/1', { typeName: 'X', basePrice: 100000, maxGuests: 2, areaSqm: 20, bedSummary: '1 giuong' }],
+      ['DELETE', '/api/room-types/1'],
+      ['POST', '/api/rooms', { roomNumber: '999', floor: 4, roomTypeId: 1, status: 'Available' }],
+      ['PUT', '/api/rooms/1', { roomNumber: '101', floor: 1, roomTypeId: 1, status: 'Available' }],
+      ['DELETE', '/api/rooms/1'],
+      ['POST', '/api/services', { serviceName: 'X', category: 'Khác', unitPrice: 10000, unit: 'Lượt' }],
+      ['PUT', '/api/services/1', { serviceName: 'X', category: 'Khác', unitPrice: 10000, unit: 'Lượt' }],
+      ['DELETE', '/api/services/1'],
       ['GET', '/api/reports/revenue'],
       ['GET', '/api/reports/top'],
       ['GET', '/api/reports/insights'],
       ['GET', '/api/reports/export/csv'],
-      ['POST', '/api/room-types', { typeName: 'X', basePrice: 100000, maxGuests: 2, areaSqm: 20, bedSummary: '1 giuong' }],
-      ['POST', '/api/services', { serviceName: 'X', category: 'Khác', unitPrice: 10000, unit: 'Lượt' }],
-      ['DELETE', '/api/bookings/1?permanent=true'],
+      ['DELETE', `/api/bookings/${cancelledBkId}?permanent=true`],
     ]) {
       const res = await staff.request(url, { method, body });
       assert.equal(res.status, 403, `Staff goi ${method} ${url} phai bi chan 403 (nhan ${res.status})`);
     }
-    pass('Phan quyen Staff RBAC: xem hoa don khach 200, chan 403 doanh thu & route Admin');
+    pass('Phan quyen Admin & Staff RBAC (admin + letan1..letan4): nghiep vu 200, chan 403 toan bo route Admin');
 
-    // 3d. Dang nhap Admin
+    // 3d. Dang nhap Admin + kiem chung session.regenerate cap session ID moi khi login lai
     const adminLogin = await admin.request('/api/auth/login', {
       method: 'POST',
       body: { username: 'admin', password: 'Admin@123' },
     });
     assert.equal(adminLogin.status, 200, 'Admin dang nhap phai thanh cong');
+    const firstSid = admin.cookies.get('connect.sid');
+    const adminRelogin = await admin.request('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: 'Admin@123' },
+    });
+    assert.equal(adminRelogin.status, 200, 'Admin dang nhap lai phai thanh cong');
+    const secondSid = admin.cookies.get('connect.sid');
+    assert.ok(firstSid && secondSid && firstSid !== secondSid, 'POST /api/auth/login phai goi session.regenerate de doi connect.sid moi');
 
     // 3e. SQL Injection & UTF-8 BOM CSV
     const sqliPayload = encodeURIComponent("' OR 1=1; DROP TABLE dbo.Users; --");
@@ -463,6 +611,8 @@ async function runHttpAndLifecycleTests() {
     assert.equal((await admin.request('/api/rooms?sort=toString')).status, 200, 'Allowlist sort=toString khong duoc loi 500');
     assert.equal((await admin.request('/api/customers?q=a&searchField=toString')).status, 200, 'Allowlist searchField=toString khong duoc loi 500');
     assert.equal((await admin.request('/api/services?sort=constructor')).status, 200, 'Allowlist services sort=constructor khong duoc loi 500');
+    assert.equal((await admin.request('/api/reports/revenue?fromDate=2026-12-10&toDate=2026-12-01')).status, 400, 'Tu ngay > Den ngay tren bao cao phai tra 400');
+    assert.equal((await admin.request('/api/bookings/search?fromDate=2026-12-10&toDate=2026-12-01')).status, 400, 'Tu ngay > Den ngay tren tra cuu don phai tra 400');
 
     const roomsListRes = await admin.request('/api/rooms?page=1&pageSize=20');
     assert.equal(roomsListRes.status, 200);
@@ -567,6 +717,35 @@ async function runHttpAndLifecycleTests() {
     const chosenRoom = availRes.json.items.find((r) => r.Status === 'Available' && r.MaxGuests >= 2);
     assert.ok(chosenRoom, 'Phai co it nhat 1 phong Available trong ngay hom nay de test Walk-in');
 
+    // Test empty rooms & duplicate room IDs rejection (HTTP 400)
+    const emptyRoomsRes = await admin.request('/api/bookings', {
+      method: 'POST',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: dateRow.TodayStr,
+        checkOutDate: dateRow.TomorrowStr,
+        guestCount: 1,
+        bookingSource: 'WalkIn',
+        roomIds: [],
+        services: [],
+      },
+    });
+    assert.equal(emptyRoomsRes.status, 400, 'Dat don 0 phong phai tra 400');
+
+    const dupRoomRes = await admin.request('/api/bookings', {
+      method: 'POST',
+      body: {
+        customerId: createdTempSql.customerId,
+        checkInDate: dateRow.TodayStr,
+        checkOutDate: dateRow.TomorrowStr,
+        guestCount: 1,
+        bookingSource: 'WalkIn',
+        roomIds: [chosenRoom.RoomID, chosenRoom.RoomID],
+        services: [],
+      },
+    });
+    assert.equal(dupRoomRes.status, 400, 'Chon trung 1 phong 2 lan phai tra 400');
+
     // Test capacity limit API rejection first
     const overCapRes = await admin.request('/api/bookings', {
       method: 'POST',
@@ -603,6 +782,38 @@ async function runHttpAndLifecycleTests() {
 
     const roomOccupied = (await pool.request().input('RID', sql.Int, chosenRoom.RoomID).query('SELECT Status FROM dbo.Rooms WHERE RoomID = @RID')).recordset[0].Status;
     assert.equal(roomOccupied, 'Occupied', 'Sau checkInNow, phong phai doi sang Occupied');
+
+    // Chan doi trang thai phong khi dang co don CheckedIn (409) & chan ha MaxGuests gay qua suc chua (409)
+    const blockedPatchStatus = await admin.request(`/api/rooms/${chosenRoom.RoomID}/status`, {
+      method: 'PATCH',
+      body: { status: 'Available' },
+    });
+    assert.equal(blockedPatchStatus.status, 409, 'PATCH status phong dang CheckedIn sang Available phai bi chan 409');
+
+    const blockedPutRoom = await admin.request(`/api/rooms/${chosenRoom.RoomID}`, {
+      method: 'PUT',
+      body: {
+        roomNumber: chosenRoom.RoomNumber,
+        floor: chosenRoom.Floor,
+        roomTypeId: chosenRoom.RoomTypeID,
+        status: 'Maintenance',
+        note: '',
+      },
+    });
+    assert.equal(blockedPutRoom.status, 409, 'PUT doi trang thai phong dang CheckedIn sang Maintenance phai bi chan 409');
+
+    const blockedShrinkCap = await admin.request(`/api/room-types/${chosenRoom.RoomTypeID}`, {
+      method: 'PUT',
+      body: {
+        typeName: chosenRoom.TypeName,
+        basePrice: chosenRoom.BasePrice,
+        maxGuests: 1,
+        areaSqm: chosenRoom.AreaSqm,
+        bedSummary: chosenRoom.BedSummary,
+        description: chosenRoom.Description || '',
+      },
+    });
+    assert.equal(blockedShrinkCap.status, 409, 'PUT ha MaxGuests xuong thap hon GuestCount cua don CheckedIn phai bi chan 409');
 
     const activeRoomsRes = await admin.request('/api/rooms?page=1&pageSize=30');
     assert.equal(activeRoomsRes.status, 200);
@@ -730,11 +941,21 @@ async function runHttpAndLifecycleTests() {
         `);
     }
 
+    // Chan xoa khach hang da co don dat phong (FK 547 -> HTTP 409)
+    const delBookedCustRes = await admin.request('/api/customers/1', { method: 'DELETE' });
+    assert.equal(delBookedCustRes.status, 409, `Xoa khach da co don phai tra 409 Conflict (nhan ${delBookedCustRes.status})`);
+
     await pool.request().input('CID', sql.Int, createdTempSql.customerId).query('DELETE FROM dbo.Customers WHERE CustomerID = @CID;');
     createdTempSql.customerId = null;
-    pass('Luong Walk-in (Passport), doi ngay + doi phong PUT, Invoice, Check-out -> Cleaning -> Available');
+    pass('Luong Walk-in (Passport), doi ngay + doi phong PUT, Invoice, Check-out -> Cleaning -> Available & chan FK 409');
 
-    // 3h. Backup -> Mutate Room 101 Note -> Restore -> GET /api/rooms (verify resetPool())
+    // 3h. Chan Path Traversal & Backup -> Mutate Room 101 Note -> Restore -> GET /api/rooms (verify resetPool())
+    const traversalRes = await admin.request('/api/backup/restore', {
+      method: 'POST',
+      body: { fileName: '../evil.bak' },
+    });
+    assert.equal(traversalRes.status, 400, `Path Traversal tren restore phai tra 400 (nhan ${traversalRes.status})`);
+
     const origNote = (await pool.request().query(`SELECT Note FROM dbo.Rooms WHERE RoomNumber = N'101'`)).recordset[0].Note;
     const bakCreateRes = await admin.request('/api/backup/create', { method: 'POST', body: {} });
     assert.equal(bakCreateRes.status, 201, `Tao backup phai tra 201: ${bakCreateRes.text}`);

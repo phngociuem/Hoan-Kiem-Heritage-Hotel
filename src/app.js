@@ -58,7 +58,10 @@ app.use('/api', require('./routes/reports'));
 app.use('/api', require('./routes/backup'));
 
 app.get('/', (req, res) => {
-  return res.redirect('/dashboard.html');
+  if (req.session && req.session.user && req.session.user.userId) {
+    return res.redirect('/dashboard.html');
+  }
+  return res.redirect('/login.html');
 });
 
 app.use('/api', (req, res) => {
@@ -71,12 +74,21 @@ async function startServer() {
     if (initResult.initialized) {
       console.log(`Tu dong khoi tao CSDL [${initResult.database}] thanh cong trong ${initResult.elapsedSec}s.`);
     }
+    await getPool();
   } catch (err) {
     console.warn(`Canh bao: Khong the tu dong kiem tra/khoi tao SQL Server (${err.message}). Server van khoi dong.`);
   }
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Hoan Kiem Heritage Hotel server dang chay tai http://localhost:${PORT}`);
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Cong ${PORT} dang duoc su dung boi mot cua so server khac. Hay mo http://localhost:${PORT} hoac dong cua so cu.`);
+      process.exit(1);
+    }
+    throw err;
   });
 }
 

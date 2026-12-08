@@ -38,6 +38,33 @@ function handleSqlError(res, err, duplicateMsg, fkMsg) {
   return res.status(500).json({ error: 'Lỗi xử lý cơ sở dữ liệu.' });
 }
 
+// Kiem tra phong co dang gan voi don CheckedIn hay khong de tranh doi trang thai tay sai nghiep vu
+async function findActiveCheckedInBookingForRoom(pool, roomId) {
+  const tableCheck = await pool.request().query(`
+    SELECT CASE WHEN OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL
+                 AND OBJECT_ID(N'dbo.BookingRooms', N'U') IS NOT NULL
+                THEN 1 ELSE 0 END AS HasTables
+  `);
+  if (!tableCheck.recordset[0] || tableCheck.recordset[0].HasTables !== 1) {
+    return null;
+  }
+
+  const activeRes = await pool
+    .request()
+    .input('RoomID', sql.Int, roomId)
+    .query(`
+      SELECT TOP (1) b.BookingID, b.BookingCode
+      FROM dbo.BookingRooms AS br
+      INNER JOIN dbo.Bookings AS b
+        ON br.BookingID = b.BookingID
+      WHERE br.RoomID = @RoomID
+        AND b.Status = N'CheckedIn'
+      ORDER BY b.CheckInDate DESC, b.BookingID DESC
+    `);
+
+  return activeRes.recordset[0] || null;
+}
+
 // Dashboard Summary (chi tra ve so lieu that tu DB)
 router.get('/dashboard/summary', requireLogin, async (req, res) => {
   try {
@@ -235,6 +262,48 @@ router.put('/room-types/:id', requireLogin, requireAdmin, async (req, res) => {
     }
 
     const pool = await getPool();
+    // Chan ha MaxGuests neu lam don Confirmed/CheckedIn hien tai vuot tong suc chua
+    const capacityConflict = await pool
+      .request()
+      .input('RoomTypeID', sql.Int, roomTypeId)
+      .input('NewMaxGuests', sql.Int, maxGuests)
+      .query(`
+        IF OBJECT_ID(N'dbo.Bookings', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.BookingRooms', N'U') IS NOT NULL
+        BEGIN
+          SELECT TOP (1)
+            b.BookingID,
+            b.BookingCode,
+            b.GuestCount,
+            SUM(CASE WHEN r.RoomTypeID = @RoomTypeID THEN @NewMaxGuests ELSE rt.MaxGuests END) AS NewCapacity
+          FROM dbo.Bookings AS b
+          INNER JOIN dbo.BookingRooms AS br
+            ON b.BookingID = br.BookingID
+          INNER JOIN dbo.Rooms AS r
+            ON br.RoomID = r.RoomID
+          INNER JOIN dbo.RoomTypes AS rt
+            ON r.RoomTypeID = rt.RoomTypeID
+          WHERE b.Status IN (N'Confirmed', N'CheckedIn')
+            AND EXISTS (
+              SELECT 1
+              FROM dbo.BookingRooms AS br2
+              INNER JOIN dbo.Rooms AS r2
+                ON br2.RoomID = r2.RoomID
+              WHERE br2.BookingID = b.BookingID
+                AND r2.RoomTypeID = @RoomTypeID
+            )
+          GROUP BY b.BookingID, b.BookingCode, b.GuestCount
+          HAVING b.GuestCount > SUM(CASE WHEN r.RoomTypeID = @RoomTypeID THEN @NewMaxGuests ELSE rt.MaxGuests END)
+          ORDER BY b.BookingID ASC;
+        END
+      `);
+
+    const overBooking = capacityConflict.recordset && capacityConflict.recordset[0];
+    if (overBooking) {
+      return res.status(409).json({
+        error: `Không thể giảm sức chứa xuống ${maxGuests} khách vì đơn ${overBooking.BookingCode} đang có ${overBooking.GuestCount} khách (vượt tổng sức chứa mới ${overBooking.NewCapacity} khách).`,
+      });
+    }
+
     const result = await pool
       .request()
       .input('RoomTypeID', sql.Int, roomTypeId)
@@ -561,6 +630,15 @@ router.put('/rooms/:id', requireLogin, requireAdmin, async (req, res) => {
     }
 
     const pool = await getPool();
+    if (status !== 'Occupied') {
+      const activeBooking = await findActiveCheckedInBookingForRoom(pool, roomId);
+      if (activeBooking) {
+        return res.status(409).json({
+          error: `Phòng đang có khách lưu trú (${activeBooking.BookingCode}). Vui lòng Check-out hoặc đổi phòng trên đơn trước khi đổi trạng thái phòng.`,
+        });
+      }
+    }
+
     const typeCheck = await pool
       .request()
       .input('RoomTypeID', sql.Int, roomTypeId)
@@ -645,6 +723,15 @@ router.patch('/rooms/:id/status', requireLogin, async (req, res) => {
     }
 
     const pool = await getPool();
+    if (status !== 'Occupied') {
+      const activeBooking = await findActiveCheckedInBookingForRoom(pool, roomId);
+      if (activeBooking) {
+        return res.status(409).json({
+          error: `Phòng đang có khách lưu trú (${activeBooking.BookingCode}). Vui lòng Check-out hoặc đổi phòng trên đơn trước khi đổi trạng thái phòng.`,
+        });
+      }
+    }
+
     const request = pool
       .request()
       .input('RoomID', sql.Int, roomId)

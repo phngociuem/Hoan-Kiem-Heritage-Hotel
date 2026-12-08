@@ -94,15 +94,32 @@ function getBookingStatusMeta(status) {
 }
 
 async function apiFetch(url, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
   const config = {
     ...options,
+    method,
+    cache: method === 'GET' ? 'no-store' : options.cache,
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
     },
   };
 
-  const response = await fetch(url, config);
+  let response;
+  const maxAttempts = method === 'GET' ? 3 : 1;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      response = await fetch(url, config);
+      break;
+    } catch (err) {
+      if (attempt < maxAttempts && err instanceof TypeError) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        continue;
+      }
+      throw err;
+    }
+  }
+
   let data = null;
   try {
     data = await response.json();
@@ -111,8 +128,8 @@ async function apiFetch(url, options = {}) {
   }
 
   if (response.status === 401 && !window.location.pathname.endsWith('/login.html')) {
-    window.location.href = '/login.html';
-    throw new Error('Phiên đăng nhập đã hết hạn.');
+    window.location.replace('/login.html');
+    return new Promise(() => {});
   }
 
   if (!response.ok) {

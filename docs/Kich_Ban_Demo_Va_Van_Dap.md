@@ -1,56 +1,56 @@
 # Kịch bản Demo 10 phút và Bộ câu hỏi Vấn đáp
 
-Tài liệu hỗ trợ 4 thành viên trình bày trực tiếp hệ thống **Quản lý Quầy Lễ tân Khách sạn Hoàn Kiếm Heritage** và đồng bộ phần cập nhật vào báo cáo Word.
+Kịch bản trình bày trực tiếp hệ thống Quản lý Quầy Lễ tân Khách sạn Hoàn Kiếm Heritage và đối chiếu với báo cáo Word/Slide. Dữ liệu khách hàng, đặt phòng và giao dịch mẫu đều là dữ liệu mô phỏng học thuật.
 
 ## 1. Kịch bản Demo trực tiếp (10 phút, 4 thành viên)
 
 ### Chuẩn bị trước giờ bảo vệ (2 phút)
-1. Bật SQL Server Service (Windows `MSSQLSERVER` hoặc macOS Docker container).
-2. Bấm đúp `reset-db.bat` (hoặc chạy `npm.cmd run db:init`) để đưa CSDL về trạng thái sạch ban đầu, rồi chạy `npm.cmd test` kiểm tra nhanh.
+1. Bật SQL Server Service (Windows `MSSQLSERVER` hoặc `SQLEXPRESS`, hoặc macOS Docker container).
+2. Bấm đúp `reset-db.bat` (hoặc chạy `npm.cmd run db:init`) để đưa CSDL về trạng thái sạch ban đầu, rồi chạy `npm.cmd test` kiểm tra nhanh (`16/16` nhóm PASS).
 3. Bấm đúp `start.bat` (hoặc chạy `npm.cmd run dev`) để mở giao diện tại `http://localhost:3000`.
 
 ### Phân công trình bày
 
 #### Phút 0:00 - 2:30: Nguyễn Ngọc Minh (Phần 1: Kiến trúc, Phân quyền, Phòng & Dashboard)
-1. Mở `/login.html`: giải thích kiến trúc **8 bảng 3NF** trên SQL Server và cơ chế đăng nhập session + `bcryptjs` (không dùng ORM).
+1. Mở `/login.html`: giải thích kiến trúc 8 bảng 3NF trên SQL Server, cơ chế đăng nhập `bcryptjs` + `session.regenerate` (không dùng ORM) và bộ thư viện Bootstrap/Chart.js chạy offline hoàn toàn trong `public/vendor/`.
 2. Bấm điền nhanh tài khoản `admin` / `Admin@123`, đăng nhập vào `/dashboard.html`:
-   - Giới thiệu **Sơ đồ phòng 4 tầng (Tầng 1 đến Tầng 4)** hiển thị 4 màu trạng thái (`Available`, `Occupied`, `Cleaning`, `Maintenance`). Trên ô phòng `Occupied` hiển thị luôn tên khách, mã đơn, ngày trả và 2 nút thao tác nhanh (`Đơn / DV`, `Hóa đơn`).
+   - Giới thiệu Sơ đồ phòng 4 tầng (Tầng 1 đến Tầng 4) hiển thị 4 màu trạng thái (`Available`, `Occupied`, `Cleaning`, `Maintenance`). Trên ô phòng `Occupied` hiển thị tên khách, mã đơn, ngày trả và 2 nút thao tác nhanh (`Đơn / DV`, `Hóa đơn`).
    - Giới thiệu danh sách đơn cần xử lý trong ngày (gắn nhãn `Nhận hôm nay`, `Trả hôm nay`) và biểu đồ doanh thu 6 tháng gần nhất.
 3. Vào `/rooms.html`:
-   - Chuyển đổi qua lại giữa **Sơ đồ tầng** và **Dạng bảng**.
-   - Mở modal **Hạng phòng**, chỉ rõ hai cột thực tế `AreaSqm` (m²) và `BedSummary` (cấu hình giường).
+   - Chuyển đổi qua lại giữa Sơ đồ tầng và Dạng bảng.
+   - Mở modal Hạng phòng, chỉ rõ hai cột thực tế `AreaSqm` (m²) và `BedSummary` (cấu hình giường).
 4. Vào `/users.html` (chỉ Admin thấy trên menu):
-   - Tạo nhanh 1 tài khoản thử nghiệm hoặc giới thiệu chức năng khóa/mở khóa (`IsActive`) và modal **Đổi mật khẩu** ở góc dưới Sidebar.
+   - Tạo nhanh 1 tài khoản thử nghiệm hoặc giới thiệu chức năng khóa/mở khóa (`IsActive`) và modal Đổi mật khẩu ở góc dưới Sidebar. Có thể đăng nhập thử tài khoản `Staff` (`letan1`..`letan4` / `Staff@123`) để chứng minh các trang `/reports.html`, `/users.html`, `/backup.html` bị ẩn khỏi menu và chặn truy cập.
 
 #### Phút 2:30 - 5:00: Ngô Hải Đăng (Phần 2: Khách hàng quốc tế & Dịch vụ)
 1. Mở `/customers.html`:
    - Bấm 5 chip lọc phân khúc kèm số lượng (`Tất cả khách`, `Khách quốc tế`, `Khách Việt Nam`, `Khách thân thiết VIP`, `Chưa đặt phòng`), hoặc tìm từ khóa `Nhật` / `Hàn` để lọc khách du lịch quốc tế (`IdType = Passport`, `Nationality`).
-   - Mở **Thêm khách hàng**, đổi loại giấy tờ giữa `CCCD` (12 số), `CMND` (9 số) và `Passport` (6-15 ký tự) để minh họa nhãn và ràng buộc `CK_Customers_IdentityFormat` đồng bộ từ giao diện đến SQL Server.
-   - Bấm **Chi tiết** của một khách có nhiều đơn để xem huy hiệu **Khách thân thiết (VIP)**, tổng chi tiêu + tiền dịch vụ (tính từ `vw_CustomerServiceProfile` và bảng `Bookings`), lịch sử đặt phòng kèm số phòng, nguồn đặt, hình thức thanh toán và nút **+ Đặt phòng**.
+   - Mở Thêm khách hàng, đổi loại giấy tờ giữa `CCCD` (12 số), `CMND` (9 số) và `Passport` (6-15 ký tự) để minh họa nhãn và ràng buộc `CK_Customers_IdentityFormat` đồng bộ từ giao diện đến SQL Server.
+   - Bấm `Chi tiết` của một khách có nhiều đơn để xem huy hiệu `Khách thân thiết (VIP)`, tổng chi tiêu + tiền dịch vụ (tính từ `vw_CustomerServiceProfile` và bảng `Bookings`), lịch sử đặt phòng kèm số phòng, nguồn đặt, hình thức thanh toán và nút `+ Đặt phòng cho khách này`.
 2. Mở `/services.html`:
-   - Bấm các chip lọc nhóm dịch vụ (`Ăn uống`, `Vận chuyển`, `Giặt là`, `Spa & Thư giãn`, `Tour`).
+   - Bấm các chip lọc nhóm dịch vụ (`Ăn uống`, `Vận chuyển`, `Giặt là`, `Spa & Thư giãn`, `Tour & Tiện ích`).
 
 #### Phút 5:00 - 7:30: Nguyễn Tiến Anh (Phần 3: Quy trình Đặt phòng, Walk-in & Housekeeping)
-1. Từ `/rooms.html` (hoặc `/dashboard.html`), bấm **+ Đặt phòng** ngay trên một ô phòng `Available` để chuyển sang `/booking-form.html?roomId=...` (tự điền phòng).
+1. Từ `/rooms.html` (hoặc `/dashboard.html`), bấm `+ Đặt phòng` ngay trên một ô phòng `Available` để chuyển sang `/booking-form.html?roomId=...` (tự điền phòng).
 2. Trên `/booking-form.html`:
-   - Dùng ô **tìm nhanh khách hàng** hoặc bấm **+ Khách mới** ngay trong form.
+   - Dùng ô tìm nhanh khách hàng hoặc bấm `+ Thêm khách mới` ngay trong form.
    - Thử nhập `GuestCount` lớn hơn tổng `MaxGuests` của phòng đang chọn để thấy cảnh báo sức chứa (`Capacity`) và giải thích kiểm tra 3 tầng (Frontend, Backend `src/routes/bookings.js`, và SQL Server `trg_BookingRooms_CheckOverlap` + `trg_Bookings_UpdateDatesOrStatus`).
-   - Chọn nguồn `BookingSource` (`WalkIn` / `OTA`), bấm chip gắn nhanh yêu cầu đặc biệt, chọn thêm 1 dịch vụ và bấm **Lưu & Check-in ngay**.
-   - Giải thích giao dịch (`sql.Transaction`) chèn `Bookings`, `BookingRooms` (đóng băng `PricePerNight`), `BookingServices` (đóng băng `UnitPrice`), set `CheckedInAt`, đổi phòng sang `Occupied` và Trigger tự tính `TotalAmount`.
+   - Chọn nguồn `BookingSource` (`WalkIn` / `OTA`), bấm chip gắn nhanh yêu cầu đặc biệt, chọn thêm 1 dịch vụ và bấm `Lưu & Check-in ngay`.
+   - Giải thích giao dịch (`sql.Transaction`) chèn `Bookings`, `BookingRooms` (đóng băng `PricePerNight`), `BookingServices` (đóng băng `UnitPrice`), gán `CheckedInAt`, đổi phòng sang `Occupied` và Trigger tự tính `TotalAmount`.
 3. Sang `/bookings.html`:
-   - Bấm **Check-out** trên đơn `CheckedIn`, chọn hình thức thanh toán (`Cash` / `Transfer` / `Card`).
-   - Mở lại `/rooms.html` chứng minh phòng vừa Check-out đã tự động chuyển sang **`Cleaning`** (Đang dọn), sau đó bấm **Đã dọn xong** để trả phòng về **`Available`**.
+   - Bấm `Check-out` trên đơn `CheckedIn`, chọn hình thức thanh toán (`Cash` / `Transfer` / `Card`).
+   - Mở lại `/rooms.html` chứng minh phòng vừa Check-out đã tự động chuyển sang `Cleaning` (Đang dọn), sau đó bấm `Đã dọn xong` (hoặc `Đã dọn` ở Dạng bảng) để trả phòng về `Available`.
 
 #### Phút 7:30 - 10:00: Quách Lê Việt Bách (Phần 4: Báo cáo, Hóa đơn VietQR, Sao lưu & Test)
 1. Mở `/reports.html`:
    - Chọn khoảng ngày và nhóm theo tháng để xem biểu đồ Chart.js, bảng doanh thu, Top phòng/khách hàng hiệu quả.
-   - Mở **Tab 3 (Kênh đặt, Thanh toán & Dịch vụ)** (`GET /api/reports/insights`) để xem phân tích kênh đặt (`WalkIn`, `Phone`, `Website`, `OTA`), phương thức thanh toán, thị trường nội địa/quốc tế và Top dịch vụ bán chạy, rồi bấm **Xuất CSV** (có UTF-8 BOM nên mở Excel không lỗi font tiếng Việt).
+   - Mở Tab `3. Kênh đặt, Thanh toán & Dịch vụ` (`GET /api/reports/insights`) để xem phân tích kênh đặt (`WalkIn`, `Phone`, `Website`, `OTA`), phương thức thanh toán, thị trường nội địa/quốc tế và Top dịch vụ bán chạy, rồi bấm `Xuất CSV` (có UTF-8 BOM nên mở Excel không lỗi font tiếng Việt).
 2. Mở `/invoice.html`:
-   - Mở trước một đơn **chưa thanh toán** (`CheckedIn` hoặc `Confirmed`, trước khi Check-out) để chỉ rõ khối **VietQR** động tự điền số tiền và mã đơn, cùng đầy đủ thông tin mới (`IdType`, `Nationality`, `GuestCount`, `BookingSource`, `AreaSqm`, `BedSummary`, `CheckedInAt`).
-   - Mở tiếp một đơn **đã Check-out (`Paid`)** để chứng minh mã VietQR tự động ẩn và chuyển sang khối xác nhận **"Đã thanh toán"** kèm `CheckedOutAt`, `PaymentMethod` (và thông tin đối soát chuyển khoản hoặc thanh toán tại quầy). Bấm **In / Lưu PDF** xem preview trang A4.
+   - Mở trước một đơn chưa thanh toán (`CheckedIn` hoặc `Confirmed`, trước khi Check-out) để chỉ rõ khối VietQR động tự điền số tiền và mã đơn, cùng đầy đủ thông tin mới (`IdType`, `Nationality`, `GuestCount`, `BookingSource`, `AreaSqm`, `BedSummary`, `CheckedInAt`).
+   - Mở tiếp một đơn đã Check-out (`Paid`) để chứng minh mã VietQR tự động ẩn và chuyển sang khối xác nhận `Đã thanh toán` kèm `CheckedOutAt`, `PaymentMethod` (thông tin đối soát chuyển khoản hoặc thanh toán tại quầy). Bấm `In / Lưu PDF` xem preview trang A4.
 3. Mở `/backup.html`:
    - Tạo nhanh 1 bản `.bak` (`BACKUP DATABASE`), giải thích cơ chế `SINGLE_USER WITH ROLLBACK IMMEDIATE` + `resetPool()` khi phục hồi.
-4. Chuyển sang terminal chạy `npm.cmd test` (hoặc trình bày kết quả test vừa chạy trước đó) cho thấy toàn bộ kiểm thử SQL, API, phân quyền và Backup/Restore đều đạt 100%.
+4. Chuyển sang terminal chạy `npm.cmd test` (hoặc trình bày kết quả vừa chạy) cho thấy `16/16` nhóm kiểm thử SQL, API, RBAC và Backup/Restore đều PASS.
 
 ## 2. Bộ 13 câu hỏi vấn đáp và gợi ý trả lời
 
@@ -93,13 +93,16 @@ Tài liệu hỗ trợ 4 thành viên trình bày trực tiếp hệ thống **Q
     - Nếu chỉ phục hồi rồi dùng lại `ConnectionPool` cũ, `mssql` có thể giữ socket đã bị `SET SINGLE_USER WITH ROLLBACK IMMEDIATE` ngắt. Vì vậy `src/config/db.js` cung cấp `resetPool()`, và `POST /api/backup/restore` gọi `await resetPool()` ngay sau khi đưa DB về `MULTI_USER` để lần query tiếp theo mở pool mới hoàn toàn.
 
 12. **Bộ `npm.cmd test` kiểm tra những gì?**
-    - Kiểm tra cú pháp JS (`node --check`) và biên dịch script trên toàn bộ 11 trang HTML (`vm.Script`), kiểm toán cấu trúc CSDL sống (8 bảng, 9 cột mới, 4 Views, 2 SPs, 4 Triggers, đối chiếu doanh thu 4 nguồn bằng nhau, kiểm tra `Q08`/`Q10`/`Q11`/`Q12`, thử vi phạm CHECK/Trigger trong `ROLLBACK`), khởi chạy server cô lập ở cổng `3099` để test HTTP 200/401/403, SQLi, UTF-8 BOM CSV, CRUD Users, luồng `Walk-in -> Cleaning -> Available` và vòng lặp `Backup -> Restore` (16 nhóm kiểm thử).
+    - Kiểm tra cú pháp 13 file JS (`node --check`) và biên dịch 11 khối script inline trên toàn bộ 11 trang HTML (`vm.Script`).
+    - Kiểm toán cấu trúc CSDL sống (8 bảng, 9 cột mới, 4 Views, 2 SPs, 1 Scalar Function `fn_CalculateNights`, 4 Triggers), đối chiếu doanh thu 4 nguồn bằng nhau (`500,905,000 VNĐ`), kiểm tra `Q08`/`Q10`/`Q11`/`Q12` và thử vi phạm CHECK/Trigger trong `ROLLBACK`.
+    - Khởi chạy server cô lập ở cổng `3099` để test HTTP `200`/`401`/`403`. Nhóm `3c` kiểm tra đăng nhập `admin` (`Admin`) và cả 4 tài khoản lễ tân `letan1`..`letan4` (`Staff`): xác nhận `Staff` truy cập các route nghiệp vụ trả `200` (gồm `GET /api/reports/invoice/:id`) và bị chặn `403` trên toàn bộ route quản trị (`POST/GET/PUT/PATCH /api/users*`, `/api/backup/*`, thêm/sửa/xóa `room-types`, `rooms`, `services`, `/api/reports/revenue|top|insights|export/csv`, `DELETE /api/bookings/:id?permanent=true`).
+    - Kiểm tra chống SQLi, allowlist an toàn prototype, UTF-8 BOM CSV, CRUD Users + khóa tài khoản thu hồi session tức thì, luồng `Walk-in -> Cleaning -> Available`, chặn đổi trạng thái phòng đang lưu trú (`409`), chặn hạ `MaxGuests` vượt đơn hiện tại (`409`), chặn xóa FK `409` và vòng lặp `Backup -> Restore -> resetPool()` (`16/16` nhóm PASS).
 
 13. **Vì sao tổng `SUM(TotalAmount)` của 40 đơn trong bảng `Bookings` là `508,055,000 VNĐ`, còn doanh thu trên báo cáo là `500,905,000 VNĐ`?**
     - Doanh thu báo cáo trên cả 4 nguồn (`dbo.Bookings` lọc `Status <> N'Cancelled'`, `dbo.vw_BookingInvoiceDetail` lọc `Status <> N'Cancelled'`, `dbo.vw_RevenueSummary`, và `dbo.sp_GetRevenueReport`) đều thống nhất ở mức `500,905,000 VNĐ`. Phần chênh lệch `7,150,000 VNĐ` đến từ 3 đơn đã hủy (`Cancelled`) bị loại khỏi doanh thu.
     - Trong `500,905,000 VNĐ` đơn hợp lệ có `393,685,000 VNĐ` đã thu (`CheckedOut` / `Paid`), `50,640,000 VNĐ` đang lưu trú (`CheckedIn` / `Unpaid`) và `56,580,000 VNĐ` đã xác nhận (`Confirmed` / `Unpaid`), được tách rõ ở Tab 3 của `/reports.html`.
 
-## 3. Phần bổ sung để copy-paste vào Báo cáo Word (18 trang)
+## 3. Phụ lục tóm tắt 9 cột mở rộng và các ràng buộc chính (đối chiếu Báo cáo Word)
 
 ### Bảng 9 cột nghiệp vụ mới bổ sung (giữ nguyên 8 bảng 3NF)
 
@@ -116,6 +119,6 @@ Tài liệu hỗ trợ 4 thành viên trình bày trực tiếp hệ thống **Q
 | `dbo.Bookings` | `CheckedOutAt` | `DATETIME2 NULL` | `CK_Bookings_CheckOutTime`: `CheckedOutAt >= CheckedInAt`. |
 
 ### Ràng buộc & Tổ chức script SQL mới
-1. **Ràng buộc `CK_Customers_IdentityFormat`:** Kiểm tra định dạng `IdentityNumber` tương ứng với `IdType` bằng `COLLATE Latin1_General_BIN2` (`CCCD` đúng 12 chữ số, `CMND` đúng 9 chữ số, `Passport` 6-15 ký tự chữ/số).
-2. **Hợp nhất 4 Views vào pha khởi tạo:** Đưa `vw_CustomerServiceProfile` từ `database/04_queries_dang.sql` vào `database/02_views_reports.sql` để nhóm chỉ cần chạy 4 file cài đặt (`01_part1`, `01_part2`, `01_part3`, `02_views_reports`) trước khi chạy kiểm thử các file `04_queries_*.sql`.
-3. **Cập nhật `Q08` (`database/04_queries_minh.sql`):** Thống kê phòng theo từng tầng (`GROUP BY r.Floor`) gồm tổng số phòng (`TotalRooms`), số phòng sẵn sàng (`AvailableRooms`), giá thấp nhất (`MinBasePrice`), giá cao nhất (`MaxBasePrice`) và giá trung bình (`AvgBasePrice`).
+1. Ràng buộc `CK_Customers_IdentityFormat`: Kiểm tra định dạng `IdentityNumber` tương ứng với `IdType` bằng `COLLATE Latin1_General_BIN2` (`CCCD` đúng 12 chữ số, `CMND` đúng 9 chữ số, `Passport` 6-15 ký tự chữ/số).
+2. Hợp nhất 4 Views vào pha khởi tạo: Đưa `vw_CustomerServiceProfile` từ `database/04_queries_dang.sql` vào `database/02_views_reports.sql` để nhóm chạy 4 file cài đặt (`01_part1`, `01_part2`, `01_part3`, `02_views_reports`) trước khi chạy kiểm thử các file `04_queries_*.sql`.
+3. Cập nhật `Q08` (`database/04_queries_minh.sql`): Thống kê phòng theo từng tầng (`GROUP BY r.Floor`) gồm tổng số phòng (`TotalRooms`), số phòng sẵn sàng (`AvailableRooms`), giá thấp nhất (`MinBasePrice`), giá cao nhất (`MaxBasePrice`) và giá trung bình (`AvgBasePrice`).

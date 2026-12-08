@@ -28,7 +28,7 @@ IF OBJECT_ID(N'dbo.BookingRooms', N'U') IS NOT NULL
    OR OBJECT_ID(N'dbo.BookingServices', N'U') IS NOT NULL
 BEGIN
     RAISERROR(N'Da ton tai bang BookingRooms/Bookings/BookingServices. Hay chay script xoa theo thu tu nguoc truoc khi reset Phan 1.', 16, 1);
-    RETURN;
+    SET NOEXEC ON;
 END
 GO
 
@@ -159,4 +159,7 @@ SELECT
 FROM dbo.Rooms AS r
 INNER JOIN dbo.RoomTypes AS rt
     ON r.RoomTypeID = rt.RoomTypeID;
+GO
+
+SET NOEXEC OFF;
 GO

@@ -5,7 +5,7 @@
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
-    "dev": "node --watch src/app.js",
+    "dev": "node --watch-path=src src/app.js",
     "db:init": "node scripts/init-db.js",
     "test": "node tests/run-tests.js"
   },

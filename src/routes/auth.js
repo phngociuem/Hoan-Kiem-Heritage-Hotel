@@ -48,8 +48,21 @@ router.post('/login', async (req, res) => {
       role: user.Role,
     };
 
-    req.session.user = sessionUser;
-    return res.json({ user: sessionUser });
+    // Cap lai session ID moi sau khi dang nhap de chong tan cong co dinh phien (Session Fixation)
+    return req.session.regenerate((regenErr) => {
+      if (regenErr) {
+        console.error('Session regenerate error:', regenErr);
+        return res.status(500).json({ error: 'Không thể khởi tạo phiên đăng nhập.' });
+      }
+      req.session.user = sessionUser;
+      return req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error('Session save error:', saveErr);
+          return res.status(500).json({ error: 'Không thể lưu phiên đăng nhập.' });
+        }
+        return res.json({ user: sessionUser });
+      });
+    });
   } catch (err) {
     console.error('Login error:', err);
     return res.status(500).json({ error: 'Không thể đăng nhập lúc này. Kiểm tra kết nối SQL Server.' });
